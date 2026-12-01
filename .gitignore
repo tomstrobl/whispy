@@ -195,3 +195,8 @@ whispy_dev.py
 
 # Experiment results saved by the example notebooks
 examples/results/
+.claude/state/
+.claude/overnight/
+.claude/bughunt/
+.claude/worktrees/
+.claude/settings.local.json

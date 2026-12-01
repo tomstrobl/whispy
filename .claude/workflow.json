@@ -1,0 +1,33 @@
+{
+  "_doc": "Machine-readable settings for the agent workflow (hooks, scripts). The prose half is workflow.md beside this file. /workflow-setup fills both.",
+  "project": "whispy",
+  "main_branch": "main",
+  "remote": "origin",
+  "verify": {
+    "_doc": "command runs from the repo root through workflow-verify. watch/ignore are fnmatch patterns on repo-relative paths ('*' also matches '/'). A changed file that matches watch and not ignore must be verified before a turn ends.",
+    "command": "conda run -n whispy-dev python -m pytest -q",
+    "watch": ["whispy/*", "tests/*", "configs/*", "pyproject.toml"],
+    "ignore": ["*.md", "*.pyc", "*/__pycache__/*"]
+  },
+  "overnight": {
+    "branch_prefix": "night/",
+    "workers": 2,
+    "max_task_minutes": 180,
+    "grace_minutes": 45
+  },
+  "bughunt": {
+    "branch_prefix": "bug-hunt-",
+    "workers": 3,
+    "max_hunt_minutes": 90,
+    "grace_minutes": 30
+  },
+  "literature": {
+    "_doc": "Only needed for the literature and ideas skills. vault is a folder of Markdown notes (ZenNotes, Obsidian or any Markdown app); topics become its top-level folders (at most 7, the 8th colour is the hub folder named after the project).",
+    "enabled": false,
+    "zotero_collection": "whispy",
+    "zotero_dir": "~/Zotero",
+    "vault": "~/Documents/Literature/whispy",
+    "docs_dir": "docs/literature",
+    "topics": ["General"]
+  }
+}

@@ -1,0 +1,172 @@
+# CLAUDE.md
+
+Guidance for Claude Code and other agents working in this repository.
+
+## What this is
+
+`whispy` is a config-driven Python toolkit for listening tests (perceptual experiments).
+PyQt6 windows present the tests, `sounddevice`/`pyfar` play the stimuli (or OSC messages go to external audio software), and YAML files describe everything else.
+Experiments are driven from Jupyter notebooks in `examples/`.
+
+The users are researchers who edit YAML and press "Run All"; many know little Python.
+The rule that follows from this: **a new behaviour is a new config key with a safe default, never something the user must change in Python.**
+
+## Repository and branches
+
+- `origin` is this fork (`tomstrobl/whispy`); `upstream` is `f-brinkmann/whispy`, where releases happen.
+- **Nothing agent-related may reach upstream**: not `CLAUDE.md`, not `.claude/`, not `.claude/` lines in `.gitignore`, and no commit message that mentions them.
+  Never open an upstream pull request from `main`. Cut a branch from `upstream/main`, bring the work over without those paths as one squashed commit, and check `git log upstream/main..HEAD --name-only` before pushing.
+- Version history is `HISTORY.rst` (0.2.0 is unreleased; `pyproject.toml` still says 0.1.0).
+
+## Commands
+
+Use the `whispy-dev` conda environment (Python 3.12, built with `pip install -e .`). The base Anaconda Python cannot load PyQt6 on this machine.
+
+```bash
+conda run -n whispy-dev python -m pytest -q        # 47 tests, about 5 s, no display or sound device needed
+conda run -n whispy-dev python -m pytest tests/test_staircase.py -q
+conda run -n whispy-dev python -m pip install -e . # after changing dependencies in pyproject.toml
+```
+
+There is no linter, formatter, type checker or CI. `pytest` is the only automatic check.
+The tests cannot judge how a window looks, how a layout scales, or how anything sounds: say so when a change needs a person to look or listen.
+
+## Layout
+
+```
+whispy/
+  experiment_scheduler.py   ExperimentScheduler: experiment: block -> randomized screen dicts
+  staircase.py              Staircase: adaptive up/down rule, no Qt or audio imports
+  interfaces/               StimuliHandler (ABC), SoundDevice, OSCHandler, build_stimuli_handler()
+  ui/base.py                _BaseUIWindow, ensure_qapplication, resolve_screen, build_progress_widget
+  ui/                       ExperimentHost, InfoWindow, Questionnaire, DragAndDropMUSHRA, NAFC, ABX,
+                            ScaleTest, ParticipantID (legacy, unused by the notebooks)
+  utils/                    read_config, load_design, results.py (saving), plotting.py, _utils.format_markdown
+configs/                    one self-contained YAML per experiment, design.yml (shared look),
+                            welcome.yml, thanks.yml, questionnaires/
+examples/                   building_block_<test>.ipynb, full_experiment_<test>.ipynb,
+                            demo_stimuli/<test>/ (WAVs and their generator script), results/ (git-ignored)
+tests/                      headless pytest suite
+docs/                       USER_MANUAL.md, architecture.mmd, images/
+```
+
+## How an experiment runs
+
+1. A notebook reads one config (`configs/<test>.yml`) and calls `build_stimuli_handler(config, stimuli_dir)`, which picks `SoundDevice` or `OSCHandler` from the config's `output:` key.
+2. Something produces **screen dicts**, one per window content:
+   - `ExperimentScheduler(experiment=...)` for MUSHRA and scale testing,
+   - `Staircase(levels, build_screen=...)` for staircase N-AFC,
+   - the notebook's own `build_screen(pair, i)` for ABX.
+3. A UI class shows one screen, blocks until it is submitted, and returns a DataFrame from `get_results()`.
+4. The notebook collects the rows and saves a CSV.
+
+### Screen dict contracts
+
+Every UI copies `block`, `section`, `trial_id`, `block_name`, `section_name` into its results, takes the prompt from `task`, and shows a progress bar from `progress: {current, total}`.
+
+| UI | Keys it needs | Who builds it |
+|---|---|---|
+| `DragAndDropMUSHRA` | `reference` (or `None`), `test` (list of ids), `attribute` | `ExperimentScheduler` |
+| `NAFC` | `test` (one id per interval), `correct` | `Staircase` through `build_screen(level)` |
+| `ABX` | `a`, `b`, optional `x` (drawn at random if absent) | the notebook |
+| `ScaleTest` | `stimulus`, optional `questions` (overrides the config's list) | the notebook, by expanding scheduler screens into one stimulus each |
+
+`ExperimentScheduler` also sets `block_changed`, `section_changed` and `progress`, and splits a section into several screens above `max_conditions_per_gui` (7).
+`Staircase.next_screen()` adds `progress` with `total = max_trials`, an upper bound.
+
+### Result shapes
+
+- `NAFC.get_results()`: one row; `choices`, `correct`, `selected`, `correct_bool`, `rt`.
+- `ABX.get_results()`: one row; `a`, `b`, `x`, `correct` and `selected` as `"A"`/`"B"`, `correct_bool`, `rt`.
+- `DragAndDropMUSHRA.get_results(results)`: long form, one row per test stimulus; all screen keys except `progress`, plus `rating` (tile position decoded to the attribute's `values` scale) and `rt`.
+- `ScaleTest.get_results(results)`: long form, one row per question; `stimulus`, `question`, `prompt`, `scale_type`, `interaction_method`, `scale_min`, `scale_max`, `answer`, `rt`.
+- `Questionnaire.get_results()`: one row per question; `section`, `question`, `prompt`, `type`, `required`, `answer` (`None` for a hidden question).
+- `Staircase.get_results()`: one row per trial; `trial`, `level_index`, `level`, `correct`, `step`, `reversal`, `rt`.
+
+MUSHRA and ScaleTest accumulate: pass the running DataFrame back in.
+
+## Configuration
+
+- `read_config()` is the only loader. It returns a `dict` or `list` unchanged, so one combined config is read once and handed whole or in slices to several consumers. It always reads UTF-8 (the configs contain non-ASCII characters and Windows defaults to cp1252).
+- `configs/design.yml` is the single source of the look and of the shared layout keys. `load_design(overrides)` merges a UI's `ui:` block over it; `None` values are ignored. Wording, behaviour and deliberate per-experiment overrides live in each experiment's `ui:` block.
+- Every experiment config is self-contained: `output:`, `SoundDevice:`, `OSCHandler:`, `ui:`, and the blocks its test needs (`test:`, `trial:`, `pairs:`, `experiment:`, `attributes:`, `questions:`, `staircase:`). There is no standalone stimuli, attributes or experiment file.
+- A class given no config falls back to the package default, resolved from its module's `FILEPATH` (`configs/n_afc.yml`, `abx.yml`, `scale_testing.yml`, `drag_and_drop_mushra.yml`, `questionnaires/questionnaire.yml`).
+- The newer UIs (`NAFC`, `ABX`, `ScaleTest`) read every key with `.get(key, default)`. `DragAndDropMUSHRA` and `Questionnaire` index keys directly, so their configs must carry them: `autoplay_reference` and `autoplay_delay` for MUSHRA; `questionnaire_size`, `section_fontsize`, `section_spacing`, `width_text_response`, `width_numeric_response`, `text_box_number_of_lines` for every questionnaire.
+- The questionnaires set their own `question_fontsize` and `question_spacing`; `design.yml` holds different values under the same names for ScaleTest. Do not remove the questionnaire overrides.
+- Sizes: each on-screen text has its own `*_fontsize` key. `NAFC`, `ABX` and `ScaleTest` scale fonts and buttons with window height through `_scale_factor()` (1.0 at 600 px, never smaller). The content area is `content_area_size: [x%, y%]` of the window, clamped by `_BaseUIWindow._resolve_area_size()`.
+- Stimulus ids are written into the results. Demo configs use numbers; real ones should use descriptive names.
+- Every key in a config has an inline comment. Add one for a new key, in `design.yml` if it is a look or shared layout key, else in the experiment config.
+
+## Qt patterns that must hold
+
+- **One `QApplication` per process**, created by `ensure_qapplication()` and kept in a module global; inside IPython it enables the `qt6` event loop. Windows are built and dropped many times in one kernel.
+- **Blocking is a private `QEventLoop`** in `wait_until_closed()`. Submit or Continue calls `unblock()`, which only releases that loop; the window stays open. Closing is the caller's explicit `close()`.
+- **Closing is guarded** by `_allow_close`, false unless `debug=True`. `debug=True` also enables the close button and relaxes the gates below.
+- **Host sharing**: any UI given `parent=` swaps its central widget into `parent._host` instead of opening a window. `ExperimentHost` is an empty host opened once per full experiment; every screen gets `parent=host` and the thank-you cell closes it. Run loops close the host in `except BaseException` so an error never leaves an unclosable fullscreen window.
+  Host sharing assumes the shared `window_size: fullscreen`: each UI lays out from its own config's size while the host keeps its own.
+- **Key handling is an application-level event filter owned by the current trial**, installed in `__init__` and removed in `unblock()` and `closeEvent`. A `keyPressEvent` override would deliver keys to the first instance that owns the host. Keys: N-AFC `1`-`9` and Enter; ABX `A`/`B`/`X` or `1`/`2`/`3`, arrows, Enter; ScaleTest Space or `P`, Enter; MUSHRA `R`.
+- **`self.screen` is the trial dict** in every test UI and shadows `QWidget.screen()`. Call `QWidget.screen(widget)` unbound, as `base.py` does.
+- **Gates before submit**: N-AFC every interval heard (tracked per button, since two buttons may share an id); ABX A, B and X played; ScaleTest stimulus played and every scale touched; MUSHRA every tile including the reference activated; Questionnaire every visible required question answered. A failed gate opens a non-blocking `InfoWindow`.
+- **Every trial end stops playback**: `unblock()` and `closeEvent` call `_stop_stimuli_playback()`, which swallows errors so a failing handler cannot block the participant.
+- **Monitor selection**: `screen:` in `design.yml` (`primary`, `cursor`, an index or a name), resolved by `resolve_screen()`, which falls back to the primary screen for any invalid value. A visible host stays on its screen.
+- **Prompts are Markdown**, always passed through `format_markdown()` and shown with `Qt.TextFormat.MarkdownText`. Word-wrapped labels get a fixed width so their height is computable.
+- **Failsafe over strict at run time**: a bad config value, a broken progress template, an unknown screen, a failing `play()` or `stop()` falls back to a default. Hard errors belong at load time (`SoundDevice`, `ExperimentScheduler`, `Staircase.__init__`), before a participant is seated.
+
+## Audio
+
+- `StimuliHandler` has `play(stimulus)` and `stop(stimulus=None)`. New backends subclass it and get a branch in `build_stimuli_handler()`.
+- `SoundDevice(stimuli, base_dir, loop)` needs both arguments, loads every WAV at construction, and raises `ValueError` for a clipping file (`max(abs) >= 1`) or mixed sampling rates. `stimuli_handler=None` on a UI calls `SoundDevice()` and therefore raises: always pass a handler.
+- `OSCHandler` only sends. `stop()` sends `stop_address` if one is configured and otherwise does nothing.
+- Notebooks use `loop=True` for MUSHRA and `loop=False` for the other tests.
+
+## Results and plots
+
+- `save_results(results, name, results_dir="results", participant_id=None)` writes `<name>_<id>_<YYYYMMDD_HHMMSS>.csv`, or `<name>_<NNNN>_<timestamp>.csv` with an iterating number when there is no id. It never overwrites.
+- `ResultsAutosaver(name, participant_id=...)` reserves that path at construction; `save(results)` rewrites it atomically after each trial. In the full experiments it is the results file. `Staircase.run(run_trial, after_trial=autosaver.save)` hooks it into the staircase.
+- `results_dir` is relative to the working directory. Notebooks run from `examples/`, so files land in `examples/results/`.
+- The participant id is an in-memory value built by `participant_id_from_consent()` from the consent questionnaire's `pid_1`..`pid_4` answers. It appears only in file names: no state file, no results column.
+- `Plotting().plot_*()` takes a DataFrame or a CSV path, saves a PNG to `<results_dir>/plots/` unless `save=False`, and only draws when given `ax=`. ABX accuracy uses Wilson intervals. There are no plots for scale testing.
+
+## Tests
+
+- `tests/conftest.py` sets `QT_QPA_PLATFORM=offscreen` before Qt is imported and provides `StubHandler` (records `play` and `stop`), `pump()` (processes pending Qt events), `configs`, and minimal `abx_screen` and `nafc_screen` dicts.
+- UI tests construct with `blocking=False`, drive the private handlers (`_on_play_clicked`, `_on_submit_clicked`, ...), call `pump()`, then assert. They use the real files in `configs/`, so a config change can break a test.
+- Plot tests force the `Agg` backend and write to `tmp_path`.
+- A new UI behaviour gets a headless test; a new `plot_*` gets a smoke test.
+
+## Notebooks
+
+- Each test has a `building_block_<test>.ipynb` (config, run, save; the copy-paste source) and a `full_experiment_<test>.ipynb` (welcome, consent, test, thank-you in one `ExperimentHost`, autosaving). The two share most cells: change both.
+- They are committed without outputs.
+- Paths are relative to `examples/` (`../configs/...`, `demo_stimuli/<test>`), so the folder stays flat.
+- Building blocks read `participant_id = globals().get('participant_id')` so a pasted consent block wires itself up.
+- Edit notebooks with the notebook tool, not by rewriting JSON.
+- Demo WAVs are regenerated by running the generator script from inside its own folder.
+
+## Things that surprise
+
+- With `randomize_conditions` and more than one condition, a scheduler screen's `test` is a NumPy array of NumPy scalars; otherwise it is the plain list from the YAML. Notebooks wrap it (`list(...)`, `int(t)`), and the UIs retry `play(str(id))` on a failed lookup.
+- `Staircase` levels run hardest to easiest; a step "down" lowers the index and is harder. It rejects a negative `start_index`: the notebooks translate `-1` (easiest) themselves.
+- `Staircase.update()` needs a preceding `next_screen()`, which starts the response timer.
+- `rt` is seconds from screen shown to submit, except N-AFC with `autoplay`, where it starts when the run-through ends.
+- `whispy_dev.py` and `examples/results/` are git-ignored scratch space.
+
+## Conventions
+
+- Private helpers and widgets are `_named`; public entry points are exported from `whispy/__init__.py`, `whispy/ui/__init__.py`, `whispy/interfaces/__init__.py` and `whispy/utils/__init__.py`. Keep those lists complete.
+- NumPy-style docstrings on public classes and functions, `from __future__ import annotations`, type hints, font family `"Helvetica"`.
+- Extend what exists (a `StimuliHandler` subclass, a question widget type in `questionnaire.py`, a config key) before adding a new code path. A new test UI follows `NAFC`: `_resolve_config()`, `_build_ui()`, the key filter, `unblock()` and `closeEvent` overrides, `get_results()`.
+- When behaviour changes, update what describes it: the config comments, `docs/USER_MANUAL.md`, `README.md`, `HISTORY.rst`, and the architecture diagram, which exists twice (`README.md` and `docs/architecture.mmd`) and must stay identical.
+
+<!-- agent-workflow:start -->
+## Agent workflow
+
+This repository uses the `agent-workflow` plugin: one central backlog, agents that add to it, agents that work it, a verify gate before any agent talks to a person, and a person who reviews and merges.
+The project's own settings are `.claude/workflow.md` (read it before planning work) and `.claude/workflow.json`.
+
+- **Verify**: run `workflow-verify` from the repo or worktree root before you touch anything, and after each stage. A hook refuses to end a turn once (a session's and a subagent's alike), after a watched file changed, until verify has passed since; if you stop on purpose, or the edits are not yours, say so and stop again.
+- **Backlog**: `.claude/backlog/backlog.md` is the to-do list, and the `agent-workflow:backlog` skill says how it works. Load the skill before proposing what to work on next. A defect found outside your task is added there (its number from `workflow-next-item`), not fixed on the side.
+- **Rules**: `.claude/rules/<topic>.md` holds the lessons per subsystem and loads itself when you open a matching file. When a mistake is corrected, add one short bullet to the matching file.
+- **Branches**: one task per branch off the main branch; a person reviews and says when to merge. Never commit to the main branch directly, and never merge the branch you are on into itself (a hook refuses that).
+- **Unattended runs**: `/loop /agent-workflow:bughunt 4h` fills the backlog, `/loop /agent-workflow:overnight 8h` works it, `/agent-workflow:overnight report` is the morning review. `/agent-workflow:literature <topic>` turns papers into ranked ideas (`.claude/ideas/`).
+<!-- agent-workflow:end -->
