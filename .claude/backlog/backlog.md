@@ -26,8 +26,29 @@ Numbers are never reused. Closed items are struck through; long ones move to `cl
    Source: workflow setup, 2026-12-01, reading `tests/`.
    These are what a researcher meets first when a YAML is wrong. Unchecked: `load_design` merging a `ui:` block over `design.yml` and ignoring `None`; `build_stimuli_handler` picking the backend from `output:`; `SoundDevice` raising `ValueError` for a clipping file and for mixed sampling rates; `OSCHandler.stop()` with and without `stop_address`.
    Done when: tests cover each of those cases with small WAVs written to `tmp_path` and a stubbed OSC client, with no sound device.
+   Partly done, 2026-12-08: `tests/test_stimuli_checks.py` covers `SoundDevice` loading a good set and raising for clipping, mixed sampling rates and a missing file. Still open: `load_design`, `build_stimuli_handler` and `OSCHandler`.
 
 5. **`stimuli_handler=None`, the documented default of `NAFC`, `ABX` and `DragAndDropMUSHRA`, can never work.**
    Source: workflow setup, 2026-12-01.
    The three constructors fall back to `SoundDevice()` (`n_afc.py:99`, `abx.py:97`, `drag_and_drop_mushra.py:108`), and `SoundDevice()` without arguments raises `ValueError: SoundDevice needs a stimuli config: pass stimuli=<path or dict> ...` (run `python -c "from whispy.interfaces import SoundDevice; SoundDevice()"` in `whispy-dev`). The signature says `Optional[...] = None`, so the default promises something it cannot do.
    Done when: the argument is required, or the fallback raises an error that names the UI and tells the caller to pass `build_stimuli_handler(config, stimuli_dir)`; a test asserts the message.
+
+6. **The full experiments check and load the stimuli only after the welcome and consent screens, so a bad stimulus set fails with a participant already seated.**
+   Source: moving `check_stimuli` into the package, 2026-12-08, reading the notebooks.
+   In all four `full_experiment_*.ipynb` the setup cell (`check_stimuli(...)`, then the handler) comes after the welcome cell and the consent cell, so "Run All" shows two screens to the participant before a missing or clipping file stops the run. The setup cell now closes the host on an error, but the session is still lost.
+   Done when: every full experiment reads its config, runs `check_stimuli(..., strict=True)` and builds the handler before the welcome cell opens the `ExperimentHost`, and the notebook text says so.
+
+7. **`building_block_scale_testing.ipynb` holds the whole notebook twice, so "Run All" runs the experiment twice and saves two files.**
+   Source: moving `check_stimuli` into the package, 2026-12-08, reading the notebooks.
+   Cells 14 to 25 (ids `st01` to `st12`) are an older copy of cells 2 to 13: a second setup cell, a second run loop and a second save cell. The copy builds `SoundDevice(...)` directly, so it ignores `output:` and has no pre-flight check.
+   Done when: the cells `st01` to `st12` are deleted from the building block (with the notebook tool) and the notebook runs each step once.
+
+8. **`full_experiment_scale_testing.ipynb` ignores the config's `output:` key: it builds `SoundDevice(...)` directly.**
+   Source: moving `check_stimuli` into the package, 2026-12-08, reading the notebooks.
+   The setup cell (id `st01`) calls `SoundDevice(config_path, stimuli_dir, loop=False)` where the building block and the other three full experiments call `build_stimuli_handler(...)`. With `output: osc` the notebook still plays WAVs, while `check_stimuli` in the same cell follows `output:` and checks the OSC entries. The intro table also lists only `SoundDevice:`.
+   Done when: the cell uses `build_stimuli_handler(config_path, stimuli_dir, loop=False)` and prints the output backend like the building block, and the intro table and the stimuli text match the building block's.
+
+9. **The welcome text of `full_experiment_abx.ipynb` repeats one paragraph four times.**
+   Source: moving `check_stimuli` into the package, 2026-12-08, reading the notebooks.
+   In the markdown cell "Welcome the participant" (id `2485ab4a06ba801d`) the paragraph "This cell also opens the **shared experiment window** ..." appears four times; the other full experiments have it once.
+   Done when: the paragraph appears once.

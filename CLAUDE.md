@@ -23,7 +23,7 @@ The rule that follows from this: **a new behaviour is a new config key with a sa
 Use the `whispy` conda environment (Python 3.13, built with `pip install -e .`). The base Anaconda Python cannot load PyQt6 on this machine.
 
 ```bash
-conda run -n whispy python -m pytest -q        # 47 tests, about 5 s, no display or sound device needed
+conda run -n whispy python -m pytest -q        # 88 tests, about 5 s, no display or sound device needed
 conda run -n whispy python -m pytest tests/test_staircase.py -q
 conda run -n whispy python -m pip install -e . # after changing dependencies in pyproject.toml
 ```
@@ -41,7 +41,7 @@ whispy/
   ui/base.py                _BaseUIWindow, ensure_qapplication, resolve_screen, build_progress_widget
   ui/                       ExperimentHost, InfoWindow, Questionnaire, DragAndDropMUSHRA, NAFC, ABX,
                             ScaleTest, ParticipantID (legacy, unused by the notebooks)
-  utils/                    read_config, load_design, results.py (saving), plotting.py, _markdown.format_markdown
+  utils/                    read_config, load_design, results.py (saving), stimuli_checks.py (check_stimuli), plotting.py, _markdown.format_markdown
 configs/                    one self-contained YAML per experiment, design.yml (shared look),
                             welcome.yml, thanks.yml, questionnaires/
 examples/                   building_block_<test>.ipynb, full_experiment_<test>.ipynb,
@@ -115,7 +115,8 @@ MUSHRA and ScaleTest accumulate: pass the running DataFrame back in.
 ## Audio
 
 - `StimuliHandler` has `play(stimulus)` and `stop(stimulus=None)`. New backends subclass it and get a branch in `build_stimuli_handler()`.
-- `SoundDevice(stimuli, base_dir, loop)` needs both arguments, loads every WAV at construction, and raises `ValueError` for a clipping file (`max(abs) >= 1`) or mixed sampling rates. `stimuli_handler=None` on a UI calls `SoundDevice()` and therefore raises: always pass a handler.
+- `SoundDevice(stimuli, base_dir, loop)` needs both arguments, loads every WAV at construction, and raises one `ValueError` listing every problem: a missing or unreadable file, a clipping file (`max(abs) >= 1`), mixed sampling rates. `stimuli_handler=None` on a UI calls `SoundDevice()` and therefore raises: always pass a handler.
+- `whispy.utils.check_stimuli(config, stimuli_dir, required_ids=None, strict=False)` is the pre-flight check in every test notebook's setup cell (called with `strict=True`, before the handler is built). It prints a report and returns a bool, or raises `ValueError` when `strict`. It follows `output:`, and it reads the ids an experiment uses from `pairs:`, a list-shaped `experiment:` and `trial.standard`/`trial.levels`. The file rules live once, in `whispy/utils/stimuli_checks.py` (`_load_audio_stimuli`), and `SoundDevice` loads through it: change a rule there, never in a notebook.
 - `OSCHandler` only sends. `stop()` sends `stop_address` if one is configured and otherwise does nothing.
 - Notebooks use `loop=True` for MUSHRA and `loop=False` for the other tests.
 
