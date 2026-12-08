@@ -20,12 +20,12 @@ The rule that follows from this: **a new behaviour is a new config key with a sa
 
 ## Commands
 
-Use the `whispy-dev` conda environment (Python 3.12, built with `pip install -e .`). The base Anaconda Python cannot load PyQt6 on this machine.
+Use the `whispy` conda environment (Python 3.13, built with `pip install -e .`). The base Anaconda Python cannot load PyQt6 on this machine.
 
 ```bash
-conda run -n whispy-dev python -m pytest -q        # 47 tests, about 5 s, no display or sound device needed
-conda run -n whispy-dev python -m pytest tests/test_staircase.py -q
-conda run -n whispy-dev python -m pip install -e . # after changing dependencies in pyproject.toml
+conda run -n whispy python -m pytest -q        # 47 tests, about 5 s, no display or sound device needed
+conda run -n whispy python -m pytest tests/test_staircase.py -q
+conda run -n whispy python -m pip install -e . # after changing dependencies in pyproject.toml
 ```
 
 There is no linter, formatter, type checker or CI. `pytest` is the only automatic check.

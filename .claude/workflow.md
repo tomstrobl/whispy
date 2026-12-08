@@ -30,16 +30,16 @@ The command is `verify.command` in `workflow.json`.
 Always run it through the wrapper, from the repo or worktree root: `workflow-verify`.
 The wrapper writes the full log to `.claude/state/verify.log`, prints only its tail, and records a pass for the Stop hook.
 A run takes about 10 seconds and needs no display and no sound device (`tests/conftest.py` sets the offscreen Qt platform).
-It is `pytest` in the `whispy-dev` conda environment; the base Anaconda Python cannot load PyQt6 on this machine, so never run the tests with a bare `python`.
+It is `pytest` in the `whispy` conda environment; the base Anaconda Python cannot load PyQt6 on this machine, so never run the tests with a bare `python`.
 There is no linter, formatter or type checker.
 The UI tests read the real files in `configs/`, so a config change can fail a test.
 
 ## Worktree setup
 
 Nothing to do.
-The `whispy-dev` environment already has every dependency, and `python -m pytest` run from a worktree's root imports that worktree's `whispy/` because the working directory comes first on the import path.
+The `whispy` environment already has every dependency, and `python -m pytest` run from a worktree's root imports that worktree's `whispy/` because the working directory comes first on the import path.
 Do not run `pip install -e .` in a worktree: it would point the shared environment at that worktree.
-Only after a change to the dependencies in `pyproject.toml`, install the new packages into `whispy-dev` by name and say so in the handover.
+Only after a change to the dependencies in `pyproject.toml`, install the new packages into `whispy` by name and say so in the handover.
 
 ## Human checks
 

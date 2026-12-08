@@ -5,7 +5,7 @@
   "remote": "origin",
   "verify": {
     "_doc": "command runs from the repo root through workflow-verify. watch/ignore are fnmatch patterns on repo-relative paths ('*' also matches '/'). A changed file that matches watch and not ignore must be verified before a turn ends.",
-    "command": "conda run -n whispy-dev python -m pytest -q",
+    "command": "conda run -n whispy python -m pytest -q",
     "watch": ["whispy/*", "tests/*", "configs/*", "pyproject.toml"],
     "ignore": ["*.md", "*.pyc", "*/__pycache__/*"]
   },
