@@ -229,7 +229,7 @@ The ids (`ref`, `proc`, …) are what gets written into the results file, so
 choose descriptive names.
 
 **Rules your files must follow** (whispy checks them when loading and stops
-with a clear error if violated):
+with a clear error that lists every violation):
 
 - **WAV format.**
 - **No clipping** - every sample must stay below full scale
@@ -238,9 +238,15 @@ with a clear error if violated):
   one experiment.
 - **Every id used in the trial plan must be defined** under `SoundDevice:`.
 
-The ABX and other notebooks include a **pre-flight check cell** that lists
-every file with its sampling rate and peak level and flags problems - run it
-after any change to your stimuli, *before* seating a participant.
+The setup cell of every test notebook runs a **pre-flight check**,
+`whispy.utils.check_stimuli(config_path, stimuli_dir, strict=True)`.
+It lists every file with its sampling rate and peak level, flags problems, and
+stops the notebook before anything is played if the stimulus set is not ready.
+Run the setup cell after any change to your stimuli, *before* seating a
+participant.
+With `output: osc` there are no files to check; it then checks that every id
+used in the trial plan has an entry with an `address` under
+`OSCHandler.stimuli:`.
 
 ## 9. Running a real experiment with participants
 
@@ -329,8 +335,8 @@ always close it by running `host.close()` in a new cell.
 **`ValueError` when the notebook loads the stimuli.**
 Read the message - it tells you exactly which rule from section 8 was broken
 (clipping file, mixed sampling rates, missing file, or an id used in the
-trial plan that isn't defined under `SoundDevice:`). Run the pre-flight
-check cell for a full report.
+trial plan that isn't defined under `SoundDevice:`). The report printed
+above the error by the pre-flight check lists every file and every problem.
 
 **No sound, or sound on the wrong device.**
 whispy plays through your system's *default* output device via the

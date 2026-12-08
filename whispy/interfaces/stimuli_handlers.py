@@ -4,11 +4,9 @@ from abc import ABC, abstractmethod
 from typing import Optional
 
 from whispy.utils import read_config
+from whispy.utils.stimuli_checks import _load_audio_stimuli
 
-import pyfar as pf
-import numpy as np
 import sounddevice as sd
-import os
 
 from pythonosc.udp_client import SimpleUDPClient
 
@@ -59,8 +57,10 @@ class SoundDevice(StimuliHandler):
         ------
         ValueError
             If ``stimuli`` or ``base_dir`` is ``None``, if the config has no
-            ``SoundDevice:`` block, or if loaded stimuli clip (maximum absolute
-            value equals 1) or do not share the same sampling rate.
+            ``SoundDevice:`` block, or if the stimuli cannot be used: a file
+            is missing or unreadable, clips (maximum absolute value of 1 or
+            more) or does not share the sampling rate of the others. The
+            message lists every problem found.
         """
 
         # load config file
@@ -83,30 +83,18 @@ class SoundDevice(StimuliHandler):
                 "SoundDevice needs base_dir: the folder holding the WAVs "
                 "referenced under `SoundDevice:`.")
 
-        # load and check audio files
-        self.sampling_rate = None
+        # load and check the audio files. The rules (every file exists, no
+        # clipping, one sampling rate) are shared with
+        # `whispy.utils.check_stimuli`; every problem is reported at once.
+        entries, problems = _load_audio_stimuli(self.stimuli, base_dir)
+        if problems:
+            raise ValueError(
+                "The stimuli under `SoundDevice:` cannot be used:\n"
+                + "\n".join(f"  - {problem}" for problem in problems))
 
-        for s_id in self.stimuli.keys():
-
-            # load file
-            file = self.stimuli[s_id]["file"]
-            signal = pf.io.read_audio(os.path.join(
-                base_dir, file))
-
-            # check for clipping
-            if np.max(np.abs(signal.time)) >= 1:
-                raise ValueError((
-                    f'detected clipping in {file} '
-                    '(maximum absolute amplitude equals 1)'))
-
-            # check for equal sampling rate
-            if self.sampling_rate is None:
-                self.sampling_rate = signal.sampling_rate
-            elif signal.sampling_rate != self.sampling_rate:
-                raise ValueError(
-                    "All stimuli must have the same sampling rate")
-
-            self.stimuli[s_id]["signal"] = signal
+        for entry in entries:
+            self.stimuli[entry.stimulus_id]["signal"] = entry.signal
+        self.sampling_rate = entries[0].sampling_rate
 
         # sounddevice settings
         sd.default.samplerate = self.sampling_rate

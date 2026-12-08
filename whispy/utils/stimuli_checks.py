@@ -1,0 +1,325 @@
+"""Load-time checks of a stimulus set.
+
+One place holds the rules a stimulus set must meet (every file exists, no
+clipping, one sampling rate, every id an experiment uses is defined):
+
+- :func:`_load_audio_stimuli` reads the WAVs of a ``SoundDevice:`` block and
+  collects every problem instead of stopping at the first one.
+  ``whispy.interfaces.SoundDevice`` loads its stimuli through it, so the
+  handler and the pre-flight check can never disagree.
+- :func:`check_stimuli` is the pre-flight check the notebooks run before a
+  participant is seated. It prints a report and says whether the set is ready.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any, Iterable, List, Optional, Tuple
+
+import numpy as np
+import pyfar as pf
+
+from .config import read_config
+
+
+@dataclass
+class _AudioStimulus:
+    """One entry of a ``SoundDevice:`` block after trying to load its file."""
+
+    stimulus_id: Any
+    file: Optional[str] = None
+    signal: Optional[pf.Signal] = None
+    sampling_rate: Optional[float] = None
+    peak: Optional[float] = None
+    missing: bool = False
+
+    @property
+    def clips(self) -> bool:
+        """Whether the file reaches or exceeds full scale."""
+        return self.peak is not None and self.peak >= 1
+
+
+def _load_audio_stimuli(
+        sound: Any, base_dir) -> Tuple[List[_AudioStimulus], List[str]]:
+    """Load the files of a ``SoundDevice:`` block and collect all problems.
+
+    Parameters
+    ----------
+    sound : dict
+        The ``SoundDevice:`` block: stimulus id -> ``{file: ...}``.
+    base_dir : str or os.PathLike
+        Folder holding the files.
+
+    Returns
+    -------
+    entries : list of _AudioStimulus
+        One entry per stimulus id, in config order. ``signal`` is ``None``
+        for a file that could not be loaded.
+    problems : list of str
+        One readable line per problem: a malformed entry, a missing or
+        unreadable file, a clipping file (``max(abs(sample)) >= 1``), and
+        mixed sampling rates. Empty if the set is fine.
+    """
+    entries: List[_AudioStimulus] = []
+    problems: List[str] = []
+
+    if not isinstance(sound, dict) or not sound:
+        return entries, ["no stimuli are defined under SoundDevice:"]
+
+    folder = Path(base_dir)
+    for stimulus_id, spec in sound.items():
+        entry = _AudioStimulus(stimulus_id)
+        entries.append(entry)
+
+        if not isinstance(spec, dict) or not spec.get("file"):
+            problems.append(f"id {stimulus_id!r}: needs a `file:` entry")
+            continue
+        entry.file = str(spec["file"])
+
+        path = folder / entry.file
+        if not path.is_file():
+            entry.missing = True
+            problems.append(f"id {stimulus_id!r}: file not found -> {path}")
+            continue
+
+        try:
+            signal = pf.io.read_audio(path)
+        except Exception as error:  # an unreadable file is a problem to report
+            problems.append(
+                f"id {stimulus_id!r}: could not read {path} ({error})")
+            continue
+
+        entry.signal = signal
+        entry.sampling_rate = signal.sampling_rate
+        entry.peak = float(np.max(np.abs(signal.time)))
+        if entry.clips:
+            problems.append(
+                f"id {stimulus_id!r}: {entry.file} clips "
+                f"(peak={entry.peak:.3f}, must be < 1)")
+
+    rates = sorted({e.sampling_rate for e in entries
+                    if e.sampling_rate is not None})
+    if len(rates) > 1:
+        problems.append(
+            "mixed sampling rates: "
+            + ", ".join(f"{rate:g} Hz" for rate in rates)
+            + " (all stimuli must share one)")
+
+    return entries, problems
+
+
+def _used_stimulus_ids(cfg: Any) -> List[Tuple[Any, str]]:
+    """Collect the stimulus ids an experiment config uses.
+
+    Reads every block that names stimuli, whichever of them the config has:
+    ``pairs:`` (ABX: ``a``/``b``), ``experiment:`` as a list of blocks
+    (MUSHRA, scale testing: each section's ``reference``/``test``) and
+    ``trial:`` (staircase: ``standard``/``levels``).
+
+    Returns
+    -------
+    list of (id, where)
+        Each id once, in config order, with a short description of the first
+        place that uses it (for the report).
+    """
+    found: List[Tuple[Any, str]] = []
+    seen = set()
+
+    def add(stimulus_id: Any, where: str) -> None:
+        if stimulus_id is None:
+            return
+        key = repr(stimulus_id)
+        if key not in seen:
+            seen.add(key)
+            found.append((stimulus_id, where))
+
+    def add_all(ids: Any, where: str) -> None:
+        if isinstance(ids, (list, tuple)):
+            for stimulus_id in ids:
+                add(stimulus_id, where)
+        else:
+            add(ids, where)
+
+    if not isinstance(cfg, dict):
+        return found
+
+    pairs = cfg.get("pairs")
+    if isinstance(pairs, list):
+        for pair in pairs:
+            if isinstance(pair, dict):
+                where = f"pair {pair.get('name', pair)!r}"
+                add(pair.get("a"), where)
+                add(pair.get("b"), where)
+
+    experiment = cfg.get("experiment")
+    if isinstance(experiment, list):
+        for block in experiment:
+            items = block.get("block") if isinstance(block, dict) else None
+            for item in items if isinstance(items, list) else []:
+                section = item.get("section") if isinstance(item, dict) \
+                    else None
+                if isinstance(section, dict):
+                    where = f"section {section.get('section_name', '?')!r}"
+                    add(section.get("reference"), where)
+                    add_all(section.get("test"), where)
+
+    trial = cfg.get("trial")
+    if isinstance(trial, dict):
+        add(trial.get("standard"), "trial.standard")
+        add_all(trial.get("levels"), "trial.levels")
+
+    return found
+
+
+def _is_defined(stimulus_id: Any, defined: Iterable[Any]) -> bool:
+    """Whether a used id resolves to a defined stimulus.
+
+    Mirrors the UIs' lookup: the id itself, then its string form.
+    """
+    defined = list(defined)
+    return stimulus_id in defined or str(stimulus_id) in defined
+
+
+def check_stimuli(
+        config,
+        stimuli_dir=None,
+        *,
+        required_ids: Optional[Iterable[Any]] = None,
+        strict: bool = False) -> bool:
+    """Pre-flight check of an experiment's stimulus set; prints a report.
+
+    Run it before a participant is seated. It follows the config's
+    ``output:`` key like ``whispy.interfaces.build_stimuli_handler``:
+
+    - ``output: sounddevice`` (default): every file under ``SoundDevice:``
+      exists in ``stimuli_dir``, can be read, does not clip
+      (``max(abs(sample)) < 1``), and all files share one sampling rate.
+    - ``output: osc``: every entry under ``OSCHandler.stimuli`` has an
+      ``address``. There are no files to check.
+
+    In both cases every stimulus id the experiment uses must be defined for
+    the selected backend. The used ids are read from the config's
+    ``pairs:`` (ABX), ``experiment:`` (MUSHRA, scale testing) and ``trial:``
+    (staircase) blocks.
+
+    Parameters
+    ----------
+    config : str, os.PathLike or dict
+        The combined experiment config (path or already-loaded dict).
+    stimuli_dir : str or os.PathLike, optional
+        Folder holding the WAVs. Required for ``output: sounddevice``.
+    required_ids : iterable, optional
+        The stimulus ids the experiment uses. Overrides the ids read from
+        the config, for an experiment that builds its trials another way.
+    strict : bool, optional
+        If ``True``, raise a ``ValueError`` listing the problems instead of
+        returning ``False``, so a notebook's "Run All" stops before the
+        experiment starts. The default is ``False``.
+
+    Returns
+    -------
+    bool
+        ``True`` if no problem was found.
+
+    Raises
+    ------
+    ValueError
+        If ``strict`` is ``True`` and a problem was found.
+
+    Examples
+    --------
+    .. code-block:: python
+
+        from whispy.utils import check_stimuli
+
+        check_stimuli('../configs/abx.yml', 'demo_stimuli/abx', strict=True)
+    """
+    cfg = read_config(config)
+    if not isinstance(cfg, dict):
+        cfg = {}
+    output = str(cfg.get("output", "sounddevice")).strip().lower()
+
+    problems: List[str] = []
+    defined: List[Any] = []
+    block_name = "SoundDevice:"
+
+    if output == "sounddevice":
+        sound = cfg.get("SoundDevice")
+        if stimuli_dir is None:
+            problems.append(
+                "no stimuli_dir given: pass the folder holding the WAVs")
+        elif not isinstance(sound, dict) or not sound:
+            problems.append("no stimuli are defined under SoundDevice:")
+        else:
+            defined = list(sound)
+            folder = Path(stimuli_dir)
+            print(f"Checking {len(sound)} stimuli in {folder.resolve()}\n")
+            entries, file_problems = _load_audio_stimuli(sound, folder)
+            problems.extend(file_problems)
+            for entry in entries:
+                label = f"  {str(entry.stimulus_id):>12}  "
+                if entry.missing:
+                    print(f"{label}MISSING   {entry.file}")
+                elif entry.signal is None:
+                    print(f"{label}UNREADABLE   {entry.file or ''}")
+                else:
+                    flag = "  <-- CLIPPING" if entry.clips else ""
+                    print(f"{label}{entry.sampling_rate:g} Hz  "
+                          f"peak={entry.peak:.3f}  {entry.file}{flag}")
+
+    elif output == "osc":
+        block_name = "OSCHandler.stimuli:"
+        osc = cfg.get("OSCHandler")
+        osc_stimuli = osc.get("stimuli") if isinstance(osc, dict) else None
+        if not isinstance(osc_stimuli, dict) or not osc_stimuli:
+            problems.append("no stimuli are defined under OSCHandler.stimuli:")
+        else:
+            defined = list(osc_stimuli)
+            print(f"Checking {len(osc_stimuli)} OSC stimuli "
+                  "(output: osc, no files to check)\n")
+            for stimulus_id, spec in osc_stimuli.items():
+                label = f"  {str(stimulus_id):>12}  "
+                if not isinstance(spec, dict) or "address" not in spec:
+                    problems.append(
+                        f"id {stimulus_id!r}: needs an `address:` entry")
+                    print(f"{label}NO ADDRESS")
+                else:
+                    print(f"{label}{spec['address']}")
+
+    else:
+        problems.append(
+            f"unknown output backend {output!r}: "
+            "expected 'sounddevice' or 'osc'")
+
+    if required_ids is not None:
+        used = [(stimulus_id, "required_ids")
+                for stimulus_id in required_ids]
+    else:
+        used = _used_stimulus_ids(cfg)
+
+    if defined:
+        for stimulus_id, where in used:
+            if not _is_defined(stimulus_id, defined):
+                problems.append(
+                    f"{where} uses id {stimulus_id!r}, "
+                    f"which is not defined under {block_name}")
+
+    print()
+    if problems:
+        print("NOT ready - fix these before running:")
+        for problem in problems:
+            print("  -", problem)
+        if strict:
+            raise ValueError(
+                "The stimulus set is not ready:\n"
+                + "\n".join(f"  - {problem}" for problem in problems))
+        return False
+
+    if used:
+        print(f"All good: the stimuli are fine and all {len(used)} "
+              "stimulus ids the experiment uses are defined.")
+    else:
+        print("All good: the stimuli are fine. (The config names no "
+              "stimulus ids in pairs:/experiment:/trial:, so the ids were "
+              "not checked.)")
+    return True

@@ -1,0 +1,323 @@
+"""Tests for the stimulus pre-flight check and the rules SoundDevice shares.
+
+No sound device is needed: the WAVs are written to ``tmp_path`` and
+``SoundDevice`` only loads them at construction.
+"""
+import copy
+
+import numpy as np
+import pyfar as pf
+import pytest
+
+from whispy.interfaces import SoundDevice
+from whispy.utils import check_stimuli, read_config
+from whispy.utils.stimuli_checks import _load_audio_stimuli, _used_stimulus_ids
+
+REPO_EXAMPLES = "examples/demo_stimuli"
+
+
+def write_wav(folder, name, peak=0.5, sampling_rate=44100):
+    """Write a short sine whose largest sample is exactly ``peak``.
+
+    A float WAV, so a peak of 1 or more survives the round trip (a 16-bit
+    file would limit it to just below 1).
+    """
+    time = np.arange(441) / sampling_rate
+    sine = np.sin(2 * np.pi * 1000 * time)
+    signal = pf.Signal(peak * sine / np.max(np.abs(sine)), sampling_rate)
+    pf.io.write_audio(signal, folder / name, subtype="DOUBLE")
+
+
+@pytest.fixture
+def good_set(tmp_path):
+    """Two fine WAVs and an ABX-shaped config that uses both."""
+    write_wav(tmp_path, "a.wav")
+    write_wav(tmp_path, "b.wav")
+    cfg = {
+        "SoundDevice": {"a": {"file": "a.wav"}, "b": {"file": "b.wav"}},
+        "pairs": [{"a": "a", "b": "b", "name": "pair one"}],
+    }
+    return cfg, tmp_path
+
+
+# ------------------------------------------------------- _load_audio_stimuli
+def test_good_set_has_no_problems(good_set):
+    cfg, folder = good_set
+    entries, problems = _load_audio_stimuli(cfg["SoundDevice"], folder)
+    assert problems == []
+    assert [e.stimulus_id for e in entries] == ["a", "b"]
+    assert all(e.signal is not None for e in entries)
+    assert entries[0].sampling_rate == 44100
+    assert entries[0].peak == pytest.approx(0.5, abs=0.01)
+
+
+def test_clipping_file_is_a_problem(good_set):
+    cfg, folder = good_set
+    write_wav(folder, "a.wav", peak=1.0)
+    entries, problems = _load_audio_stimuli(cfg["SoundDevice"], folder)
+    assert entries[0].clips and not entries[1].clips
+    assert len(problems) == 1 and "'a'" in problems[0]
+    assert "clips" in problems[0]
+
+
+def test_peak_just_below_full_scale_is_fine(good_set):
+    cfg, folder = good_set
+    write_wav(folder, "a.wav", peak=0.99)
+    _, problems = _load_audio_stimuli(cfg["SoundDevice"], folder)
+    assert problems == []
+
+
+def test_mixed_sampling_rates_are_a_problem(good_set):
+    cfg, folder = good_set
+    write_wav(folder, "b.wav", sampling_rate=48000)
+    _, problems = _load_audio_stimuli(cfg["SoundDevice"], folder)
+    assert len(problems) == 1
+    assert "44100 Hz" in problems[0] and "48000 Hz" in problems[0]
+
+
+def test_missing_file_is_a_problem(good_set):
+    cfg, folder = good_set
+    (folder / "b.wav").unlink()
+    entries, problems = _load_audio_stimuli(cfg["SoundDevice"], folder)
+    assert entries[1].missing and entries[1].signal is None
+    assert len(problems) == 1 and "file not found" in problems[0]
+
+
+def test_unreadable_file_is_a_problem(good_set):
+    cfg, folder = good_set
+    (folder / "b.wav").write_text("this is not audio")
+    _, problems = _load_audio_stimuli(cfg["SoundDevice"], folder)
+    assert len(problems) == 1 and "could not read" in problems[0]
+
+
+def test_entry_without_file_is_a_problem(good_set):
+    cfg, folder = good_set
+    cfg["SoundDevice"]["c"] = {}
+    cfg["SoundDevice"]["d"] = "d.wav"
+    _, problems = _load_audio_stimuli(cfg["SoundDevice"], folder)
+    assert len(problems) == 2
+    assert all("`file:`" in problem for problem in problems)
+
+
+def test_every_problem_is_collected_not_only_the_first(good_set):
+    cfg, folder = good_set
+    write_wav(folder, "a.wav", peak=1.2)
+    write_wav(folder, "b.wav", sampling_rate=48000)
+    cfg["SoundDevice"]["gone"] = {"file": "gone.wav"}
+    _, problems = _load_audio_stimuli(cfg["SoundDevice"], folder)
+    assert len(problems) == 3  # clipping, missing file, mixed rates
+
+
+def test_empty_block_is_a_problem(tmp_path):
+    for block in ({}, None, ["a.wav"]):
+        entries, problems = _load_audio_stimuli(block, tmp_path)
+        assert entries == [] and len(problems) == 1
+
+
+# -------------------------------------------------------- _used_stimulus_ids
+def test_used_ids_from_abx_pairs():
+    cfg = {"pairs": [{"a": "x", "b": "y", "name": "p"}, {"a": "x", "b": "z"}],
+           "experiment": {"repetitions": 2}}
+    assert [i for i, _ in _used_stimulus_ids(cfg)] == ["x", "y", "z"]
+
+
+def test_used_ids_from_experiment_blocks_skip_a_missing_reference():
+    cfg = {"experiment": [{"block": [
+        {"block_name": "one"},
+        {"section": {"section_name": "s1", "reference": 1, "test": [2, 3]}},
+        {"section": {"section_name": "s2", "test": [3, 4]}},
+        {"section": {"section_name": "s3", "reference": None, "test": 5}},
+    ]}]}
+    assert [i for i, _ in _used_stimulus_ids(cfg)] == [1, 2, 3, 4, 5]
+
+
+def test_used_ids_from_staircase_trial():
+    cfg = {"trial": {"task": "which?", "standard": 1, "levels": [2, 3]}}
+    assert [i for i, _ in _used_stimulus_ids(cfg)] == [1, 2, 3]
+
+
+def test_used_ids_tolerates_malformed_blocks():
+    for cfg in (None, [], {"pairs": "x", "experiment": [None, {"block": 3}],
+                           "trial": "t"}):
+        assert _used_stimulus_ids(cfg) == []
+
+
+# ------------------------------------------------------------- check_stimuli
+def test_check_passes_and_reports_each_file(good_set, capsys):
+    cfg, folder = good_set
+    assert check_stimuli(cfg, folder) is True
+    out = capsys.readouterr().out
+    assert "a.wav" in out and "b.wav" in out and "44100 Hz" in out
+    assert "All good" in out and "NOT ready" not in out
+
+
+def test_check_accepts_a_config_path(good_set, tmp_path):
+    import yaml
+    cfg, folder = good_set
+    path = tmp_path / "config.yml"
+    path.write_text(yaml.safe_dump(cfg), encoding="utf-8")
+    assert check_stimuli(path, folder) is True
+
+
+def test_check_fails_and_lists_file_problems(good_set, capsys):
+    cfg, folder = good_set
+    write_wav(folder, "a.wav", peak=1.0)
+    (folder / "b.wav").unlink()
+    assert check_stimuli(cfg, folder) is False
+    out = capsys.readouterr().out
+    assert "<-- CLIPPING" in out and "MISSING" in out
+    assert "NOT ready" in out and "All good" not in out
+
+
+@pytest.mark.parametrize("extra, where", [
+    ({"pairs": [{"a": "a", "b": "nope", "name": "bad pair"}]}, "bad pair"),
+    ({"experiment": [{"block": [{"section": {
+        "section_name": "bad section", "reference": "a",
+        "test": ["b", "nope"]}}]}]}, "bad section"),
+    ({"trial": {"standard": "a", "levels": ["b", "nope"]}}, "trial.levels"),
+])
+def test_check_fails_for_an_undefined_id(good_set, capsys, extra, where):
+    cfg, folder = good_set
+    cfg.pop("pairs")
+    cfg.update(extra)
+    assert check_stimuli(cfg, folder) is False
+    out = capsys.readouterr().out
+    assert "'nope'" in out and where in out
+    assert "not defined under SoundDevice:" in out
+
+
+def test_required_ids_override_the_config(good_set):
+    cfg, folder = good_set
+    assert check_stimuli(cfg, folder, required_ids=["a"]) is True
+    assert check_stimuli(cfg, folder, required_ids=["a", "nope"]) is False
+
+
+def test_numeric_id_matches_its_string_key(good_set):
+    cfg, folder = good_set
+    cfg["SoundDevice"] = {"1": {"file": "a.wav"}, 2: {"file": "b.wav"}}
+    assert check_stimuli(cfg, folder, required_ids=[1, 2]) is True
+    assert check_stimuli(cfg, folder, required_ids=[3]) is False
+
+
+def test_check_says_when_no_ids_were_checked(good_set, capsys):
+    cfg, folder = good_set
+    cfg.pop("pairs")
+    assert check_stimuli(cfg, folder) is True
+    assert "ids were not checked" in capsys.readouterr().out
+
+
+def test_strict_raises_with_every_problem(good_set):
+    cfg, folder = good_set
+    write_wav(folder, "a.wav", peak=1.0)
+    cfg["pairs"].append({"a": "a", "b": "nope"})
+    with pytest.raises(ValueError) as error:
+        check_stimuli(cfg, folder, strict=True)
+    assert "clips" in str(error.value) and "'nope'" in str(error.value)
+
+
+def test_strict_does_not_raise_for_a_good_set(good_set):
+    cfg, folder = good_set
+    assert check_stimuli(cfg, folder, strict=True) is True
+
+
+def test_check_needs_a_stimuli_dir_and_a_block(good_set):
+    cfg, folder = good_set
+    assert check_stimuli(cfg) is False
+    assert check_stimuli({"pairs": cfg["pairs"]}, folder) is False
+
+
+def test_check_rejects_an_unknown_output(good_set, capsys):
+    cfg, folder = good_set
+    cfg["output"] = "bluetooth"
+    assert check_stimuli(cfg, folder) is False
+    assert "unknown output backend" in capsys.readouterr().out
+
+
+# ----------------------------------------------------------------------- OSC
+@pytest.fixture
+def osc_cfg():
+    return {
+        "output": "osc",
+        "OSCHandler": {"stimuli": {
+            "a": {"address": "/play/a"}, "b": {"address": "/play/b"}}},
+        "pairs": [{"a": "a", "b": "b", "name": "pair one"}],
+    }
+
+
+def test_osc_check_passes_without_files(osc_cfg, capsys):
+    assert check_stimuli(osc_cfg) is True
+    out = capsys.readouterr().out
+    assert "/play/a" in out and "no files to check" in out
+
+
+def test_osc_check_fails_for_a_missing_address(osc_cfg):
+    osc_cfg["OSCHandler"]["stimuli"]["b"] = {"args": [1]}
+    assert check_stimuli(osc_cfg) is False
+
+
+def test_osc_check_fails_for_an_undefined_id(osc_cfg, capsys):
+    osc_cfg["pairs"][0]["b"] = "nope"
+    assert check_stimuli(osc_cfg) is False
+    assert "not defined under OSCHandler.stimuli:" in capsys.readouterr().out
+
+
+def test_osc_check_fails_without_stimuli(osc_cfg):
+    osc_cfg["OSCHandler"] = {"ip": "127.0.0.1"}
+    assert check_stimuli(osc_cfg) is False
+
+
+# ------------------------------------------------- the shipped demo configs
+DEMOS = [
+    ("abx.yml", "abx"),
+    ("staircase_n_afc.yml", "staircase"),
+    ("drag_and_drop_mushra.yml", "mushra"),
+    ("scale_testing.yml", "scale_testing"),
+]
+
+
+@pytest.mark.parametrize("config_name, stimuli_folder", DEMOS)
+def test_demo_config_and_stimuli_pass(configs, config_name, stimuli_folder,
+                                      capsys):
+    stimuli_dir = configs.parent / REPO_EXAMPLES / stimuli_folder
+    assert check_stimuli(configs / config_name, stimuli_dir, strict=True)
+    assert "ids were not checked" not in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("config_name, stimuli_folder", DEMOS)
+def test_demo_config_passes_with_osc_output(configs, config_name,
+                                            stimuli_folder):
+    cfg = copy.deepcopy(read_config(configs / config_name))
+    cfg["output"] = "osc"
+    assert check_stimuli(cfg, strict=True)
+
+
+# --------------------------------------------- SoundDevice shares the rules
+def test_sounddevice_loads_a_good_set(good_set):
+    cfg, folder = good_set
+    handler = SoundDevice(stimuli=copy.deepcopy(cfg), base_dir=folder,
+                          loop=False)
+    assert handler.sampling_rate == 44100
+    assert set(handler.stimuli) == {"a", "b"}
+    assert all(isinstance(entry["signal"], pf.Signal)
+               for entry in handler.stimuli.values())
+
+
+def test_sounddevice_raises_once_with_every_problem(good_set):
+    cfg, folder = good_set
+    write_wav(folder, "a.wav", peak=1.0)
+    write_wav(folder, "b.wav", sampling_rate=48000)
+    cfg["SoundDevice"]["gone"] = {"file": "gone.wav"}
+    with pytest.raises(ValueError) as error:
+        SoundDevice(stimuli=cfg, base_dir=folder)
+    message = str(error.value)
+    assert "clips" in message
+    assert "mixed sampling rates" in message
+    assert "file not found" in message
+
+
+def test_sounddevice_and_check_agree(good_set):
+    cfg, folder = good_set
+    write_wav(folder, "a.wav", peak=1.0)
+    assert check_stimuli(cfg, folder) is False
+    with pytest.raises(ValueError):
+        SoundDevice(stimuli=cfg, base_dir=folder)
