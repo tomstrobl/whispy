@@ -25,7 +25,7 @@ import pandas as pd
 
 from whispy.interfaces import StimuliHandler, SoundDevice
 from whispy.utils import load_design, read_config
-from whispy.utils._utils import format_markdown
+from whispy.utils._markdown import format_markdown
 
 from .base import _BaseUIWindow, build_progress_widget
 from .info_window import InfoWindow

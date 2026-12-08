@@ -16,7 +16,7 @@ from PyQt6.QtWidgets import (
 )
 
 from whispy.utils import load_design, read_config
-from whispy.utils._utils import format_markdown
+from whispy.utils._markdown import format_markdown
 
 from .base import _BaseUIWindow, style_qpushbutton
 from .info_window import InfoWindow

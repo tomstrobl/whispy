@@ -41,7 +41,7 @@ whispy/
   ui/base.py                _BaseUIWindow, ensure_qapplication, resolve_screen, build_progress_widget
   ui/                       ExperimentHost, InfoWindow, Questionnaire, DragAndDropMUSHRA, NAFC, ABX,
                             ScaleTest, ParticipantID (legacy, unused by the notebooks)
-  utils/                    read_config, load_design, results.py (saving), plotting.py, _utils.format_markdown
+  utils/                    read_config, load_design, results.py (saving), plotting.py, _markdown.format_markdown
 configs/                    one self-contained YAML per experiment, design.yml (shared look),
                             welcome.yml, thanks.yml, questionnaires/
 examples/                   building_block_<test>.ipynb, full_experiment_<test>.ipynb,

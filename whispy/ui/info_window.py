@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from whispy.utils import load_design
-from whispy.utils._utils import format_markdown
+from whispy.utils._markdown import format_markdown
 from .base import _BaseUIWindow, style_qpushbutton
 
 import math

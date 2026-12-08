@@ -1,4 +1,4 @@
-from .utils import read_config, load_design
+from .config import read_config, load_design
 from .results import ResultsAutosaver, participant_id_from_consent, save_results
 from .plotting import Plotting
 

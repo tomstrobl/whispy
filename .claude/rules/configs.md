@@ -1,8 +1,8 @@
 ---
 paths:
   - "configs/**"
-  - "whispy/utils/utils.py"
-  - "whispy/utils/_utils.py"
+  - "whispy/utils/config.py"
+  - "whispy/utils/_markdown.py"
 ---
 
 # Configs and loading: lessons learned

@@ -2,7 +2,7 @@ import pytest
 from PyQt6.QtGui import QTextDocument
 
 from whispy.ui.base import ensure_qapplication
-from whispy.utils._utils import format_markdown
+from whispy.utils._markdown import format_markdown
 
 
 def test_format_markdown_keeps_hard_line_breaks() -> None:

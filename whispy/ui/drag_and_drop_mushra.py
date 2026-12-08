@@ -4,7 +4,7 @@ from .base import _BaseUIWindow, build_progress_widget, style_qpushbutton
 from .info_window import InfoWindow
 from whispy.interfaces import StimuliHandler, SoundDevice
 from whispy.utils import load_design, read_config
-from whispy.utils._utils import format_markdown
+from whispy.utils._markdown import format_markdown
 
 import time
 import pandas
