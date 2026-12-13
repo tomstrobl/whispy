@@ -23,7 +23,7 @@ The rule that follows from this: **a new behaviour is a new config key with a sa
 Use the `whispy` conda environment (Python 3.13, built with `pip install -e .`). The base Anaconda Python cannot load PyQt6 on this machine.
 
 ```bash
-conda run -n whispy python -m pytest -q        # 88 tests, about 5 s, no display or sound device needed
+conda run -n whispy python -m pytest -q        # 167 tests, about 5 s, no display or sound device needed
 conda run -n whispy python -m pytest tests/test_staircase.py -q
 conda run -n whispy python -m pip install -e . # after changing dependencies in pyproject.toml
 ```
@@ -37,6 +37,7 @@ The tests cannot judge how a window looks, how a layout scales, or how anything 
 whispy/
   experiment_scheduler.py   ExperimentScheduler: experiment: block -> randomized screen dicts
   staircase.py              Staircase: adaptive up/down rule, no Qt or audio imports
+  screens.py                mushra_screens, abx_screens, scale_test_screens, staircase_screen: config -> screen dicts
   interfaces/               StimuliHandler (ABC), SoundDevice, OSCHandler, build_stimuli_handler()
   ui/base.py                _BaseUIWindow, ensure_qapplication, resolve_screen, build_progress_widget
   ui/                       ExperimentHost, InfoWindow, Questionnaire, DragAndDropMUSHRA, NAFC, ABX,
@@ -54,9 +55,11 @@ docs/                       USER_MANUAL.md, architecture.mmd, images/
 
 1. A notebook reads one config (`configs/<test>.yml`) and calls `build_stimuli_handler(config, stimuli_dir)`, which picks `SoundDevice` or `OSCHandler` from the config's `output:` key.
 2. Something produces **screen dicts**, one per window content:
-   - `ExperimentScheduler(experiment=...)` for MUSHRA and scale testing,
-   - `Staircase(levels, build_screen=...)` for staircase N-AFC,
-   - the notebook's own `build_screen(pair, i)` for ABX.
+   - `whispy.mushra_screens(cfg)` for MUSHRA (it runs `ExperimentScheduler` and returns a list with plain Python ids),
+   - `whispy.scale_test_screens(cfg)` for scale testing (it runs the scheduler and expands each section into one screen per stimulus),
+   - `whispy.Staircase.from_config(cfg)` for staircase N-AFC (its default `build_screen` is `whispy.staircase_screen(cfg, level)`),
+   - `whispy.abx_screens(cfg)` for ABX.
+   Screen building lives once, in `whispy/screens.py` and `Staircase.from_config`: change it there, never in a notebook.
 3. A UI class shows one screen, blocks until it is submitted, and returns a DataFrame from `get_results()`.
 4. The notebook collects the rows and saves a CSV.
 
@@ -66,10 +69,10 @@ Every UI copies `block`, `section`, `trial_id`, `block_name`, `section_name` int
 
 | UI | Keys it needs | Who builds it |
 |---|---|---|
-| `DragAndDropMUSHRA` | `reference` (or `None`), `test` (list of ids), `attribute` | `ExperimentScheduler` |
-| `NAFC` | `test` (one id per interval), `correct` | `Staircase` through `build_screen(level)` |
-| `ABX` | `a`, `b`, optional `x` (drawn at random if absent) | the notebook |
-| `ScaleTest` | `stimulus`, optional `questions` (overrides the config's list) | the notebook, by expanding scheduler screens into one stimulus each |
+| `DragAndDropMUSHRA` | `reference` (or `None`), `test` (list of ids), `attribute` | `mushra_screens` through `ExperimentScheduler` |
+| `NAFC` | `test` (one id per interval), `correct` | `Staircase` through `build_screen(level)`, by default `staircase_screen` |
+| `ABX` | `a`, `b`, optional `x` (drawn at random if absent) | `abx_screens` (seeded X, repetitions, shuffle) |
+| `ScaleTest` | `stimulus`, optional `questions` (overrides the config's list) | `scale_test_screens`, by expanding scheduler screens into one stimulus each |
 
 `ExperimentScheduler` also sets `block_changed`, `section_changed` and `progress`, and splits a section into several screens above `max_conditions_per_gui` (7).
 `Staircase.next_screen()` adds `progress` with `total = max_trials`, an upper bound.
@@ -146,8 +149,8 @@ MUSHRA and ScaleTest accumulate: pass the running DataFrame back in.
 
 ## Things that surprise
 
-- With `randomize_conditions` and more than one condition, a scheduler screen's `test` is a NumPy array of NumPy scalars; otherwise it is the plain list from the YAML. Notebooks wrap it (`list(...)`, `int(t)`), and the UIs retry `play(str(id))` on a failed lookup.
-- `Staircase` levels run hardest to easiest; a step "down" lowers the index and is harder. It rejects a negative `start_index`: the notebooks translate `-1` (easiest) themselves.
+- With `randomize_conditions` and more than one condition, a scheduler screen's `test` is a NumPy array of NumPy scalars; otherwise it is the plain list from the YAML. `mushra_screens` and `scale_test_screens` turn it into a list of plain Python values, and the UIs retry `play(str(id))` on a failed lookup.
+- `Staircase` levels run hardest to easiest; a step "down" lowers the index and is harder. The constructor rejects a negative `start_index`; `Staircase.from_config` counts a negative one from the end, so `-1` is the easiest level.
 - `Staircase.update()` needs a preceding `next_screen()`, which starts the response timer.
 - `rt` is seconds from screen shown to submit, except N-AFC with `autoplay`, where it starts when the run-through ends.
 - `whispy_dev.py` and `examples/results/` are git-ignored scratch space.

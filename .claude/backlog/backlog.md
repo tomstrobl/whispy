@@ -38,10 +38,8 @@ Numbers are never reused. Closed items are struck through; long ones move to `cl
    In all four `full_experiment_*.ipynb` the setup cell (`check_stimuli(...)`, then the handler) comes after the welcome cell and the consent cell, so "Run All" shows two screens to the participant before a missing or clipping file stops the run. The setup cell now closes the host on an error, but the session is still lost.
    Done when: every full experiment reads its config, runs `check_stimuli(..., strict=True)` and builds the handler before the welcome cell opens the `ExperimentHost`, and the notebook text says so.
 
-7. **`building_block_scale_testing.ipynb` holds the whole notebook twice, so "Run All" runs the experiment twice and saves two files.**
-   Source: moving `check_stimuli` into the package, 2026-12-08, reading the notebooks.
-   Cells 14 to 25 (ids `st01` to `st12`) are an older copy of cells 2 to 13: a second setup cell, a second run loop and a second save cell. The copy builds `SoundDevice(...)` directly, so it ignores `output:` and has no pre-flight check.
-   Done when: the cells `st01` to `st12` are deleted from the building block (with the notebook tool) and the notebook runs each step once.
+7. ~~**`building_block_scale_testing.ipynb` holds the whole notebook twice, so "Run All" runs the experiment twice and saves two files.**~~
+   Closed 2026-12-13 on `screen-building-in-package`: the cells `st01` to `st12` are deleted, so the notebook holds each step once.
 
 8. **`full_experiment_scale_testing.ipynb` ignores the config's `output:` key: it builds `SoundDevice(...)` directly.**
    Source: moving `check_stimuli` into the package, 2026-12-08, reading the notebooks.

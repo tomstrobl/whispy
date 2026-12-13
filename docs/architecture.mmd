@@ -16,6 +16,7 @@ flowchart TB
 
     subgraph ORCH["Orchestration"]
         SCH["ExperimentScheduler<br/>drives MUSHRA & ScaleTest<br/>randomizes → yields screen dicts<br/>(incl. trial progress)"]
+        SCR["mushra_screens() · abx_screens() · scale_test_screens() · staircase_screen()<br/>build screen dicts from the config"]
         STC["Staircase<br/>drives staircase N-AFC<br/>adaptive up/down (incl. trial progress)"]
     end
 
@@ -51,12 +52,14 @@ flowchart TB
 
 
     NB -->|"build_stimuli_handler(cfg)"| FAC
-    NB --> SCH
     NB --> STC
-    NB -->|"screen dicts (ABX)"| AB
+    NB --> SCR
+    SCR -->|"screen dicts (ABX)"| AB
     
-    SCH -->|"screen dicts"| MU
-    SCH -->|"screen dicts"| ST
+    SCR -->|"screen dicts"| MU
+    SCH -->|"randomized screens"| SCR
+    SCR -->|"screen dicts (one stimulus each)"| ST
+    SCR -->|"default build_screen"| STC
     STC -->|"screen dicts (N-AFC)"| NA
     FAC -->|"output: sounddevice"| SD
     FAC -->|"output: osc"| OSC
@@ -83,7 +86,7 @@ flowchart TB
     classDef plt fill:#94b1ff,stroke:#5E72A3,stroke-width:1.5px,color:#fff;
 
     class C1,C2,C3,C4 cfg;
-    class SCH,STC orch;
+    class SCH,SCR,STC orch;
     class MU,NA,AB,ST,QU,IN,PI,EH ui;
     class SH,SD,FAC,OSC aud;
     class GR,SR res;

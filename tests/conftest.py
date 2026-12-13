@@ -14,6 +14,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 import pytest
 from PyQt6.QtWidgets import QApplication
 
+from whispy import abx_screens, staircase_screen
 from whispy.interfaces import StimuliHandler
 
 REPO = Path(__file__).resolve().parents[1]
@@ -63,20 +64,18 @@ def pump():
 
 @pytest.fixture
 def abx_screen():
-    """A minimal ABX screen dict (mirrors the notebooks' build_screen)."""
-    return {
-        "a": "ref", "b": "proc", "x": "ref", "task": "Which matches X?",
-        "block": 0, "section": 0, "trial_id": 1,
-        "block_name": "ABX", "section_name": "pair",
-        "progress": {"current": 1, "total": 2},
-    }
+    """The first ABX screen that ``whispy.abx_screens`` builds for one pair."""
+    return abx_screens({
+        "trial": {"task": "Which matches X?"},
+        "pairs": [{"a": "ref", "b": "proc"}],
+        "experiment": {"repetitions": 2},
+    })[0]
 
 
 @pytest.fixture
 def nafc_screen():
-    """A minimal N-AFC screen dict (the Staircase's build_screen contract)."""
-    return {
-        "test": ["ref", "proc", "proc2"], "correct": "proc",
-        "task": "Pick the odd one out.", "block": 0, "section": 0,
-        "trial_id": 1, "block_name": "staircase", "section_name": "trial",
-    }
+    """The N-AFC screen that ``whispy.staircase_screen`` builds for a level."""
+    return staircase_screen({
+        "trial": {"standard": "ref", "task": "Pick the odd one out."},
+        "test": {"n_choices": 3},
+    }, "proc")

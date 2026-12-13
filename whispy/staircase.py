@@ -1,9 +1,12 @@
 from __future__ import annotations
 
-from typing import Any, Callable, Dict, List, Optional, Sequence
+from typing import Any, Callable, Dict, List, Optional, Sequence, Union
 import time
 
 import pandas
+
+from .screens import staircase_screen
+from .utils.config import read_config
 
 
 # Mapping from internal step direction to a human-readable label used in the
@@ -148,6 +151,83 @@ class Staircase:
         self._finished = False
         self._history: List[Dict[str, Any]] = []
         self._reversals: List[Dict[str, Any]] = []
+
+    @classmethod
+    def from_config(
+        cls,
+        config: Union[str, Dict[str, Any]],
+        *,
+        build_screen: Optional[Callable[[Any], Dict[str, Any]]] = None,
+        **overrides: Any,
+    ) -> "Staircase":
+        """Create a staircase from a staircase config.
+
+        The levels come from ``trial.levels`` and the adaptive rule from the
+        ``staircase:`` block, whose keys are the keyword arguments of this
+        class. A negative ``staircase.start_index`` counts from the end, so
+        ``-1`` starts at the last (easiest) level.
+
+        Parameters
+        ----------
+        config : str or dict
+            Path to the staircase config (e.g.
+            ``configs/staircase_n_afc.yml``) or the config that
+            :func:`whispy.utils.read_config` returned.
+        build_screen : callable, optional
+            ``build_screen(level) -> dict``. The default is the odd-one-out
+            trial of :func:`whispy.staircase_screen`, built from the same
+            config.
+        **overrides
+            Keyword arguments of this class that replace the values of the
+            ``staircase:`` block, e.g. ``max_trials=20``.
+
+        Returns
+        -------
+        Staircase
+            A new staircase at its start level.
+
+        Raises
+        ------
+        ValueError
+            If ``trial.levels`` is missing or empty, if the ``staircase:``
+            block has a key that is not a parameter of this class, or if a
+            value is not valid (see the class parameters).
+        """
+        cfg = read_config(config)
+        trial = cfg.get("trial") if isinstance(cfg, dict) else None
+        levels = trial.get("levels") if isinstance(trial, dict) else None
+        if not isinstance(levels, (list, tuple)) or not levels:
+            raise ValueError(
+                "Staircase.from_config needs a non-empty `trial.levels` "
+                "list in the config.")
+
+        rule = cfg.get("staircase") or {}
+        if not isinstance(rule, dict):
+            raise ValueError("`staircase:` in the config must be a mapping.")
+        allowed = {
+            "n_up", "n_down", "step", "big_step", "reversals_for_big_step",
+            "start_index", "max_reversals", "max_trials",
+            "reversals_for_threshold"}
+        unknown = sorted(set(rule) - allowed)
+        if unknown:
+            raise ValueError(
+                f"Unknown key(s) under `staircase:` in the config: "
+                f"{', '.join(map(str, unknown))}. "
+                f"Allowed keys: {', '.join(sorted(allowed))}.")
+        kwargs = {**rule, **overrides}
+
+        # allow -1 = easiest (last) level
+        start_index = kwargs.get("start_index", 0)
+        if int(start_index) < 0:
+            kwargs["start_index"] = int(start_index) + len(levels)
+
+        if build_screen is None:
+            staircase_screen(cfg, levels[0])  # fail now on a bad trial block
+
+            def build_screen(level):
+                return staircase_screen(cfg, level)
+
+        return cls(levels, build_screen=build_screen, **kwargs)
 
     # --------------------------------------------------------------- state
     @property

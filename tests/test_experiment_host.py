@@ -112,8 +112,7 @@ def test_full_experiment_chain_shares_one_window(
 
     # --- one MUSHRA screen ---------------------------------------------------------
     mushra_cfg = read_config(str(configs / "drag_and_drop_mushra.yml"))
-    screen = list(whispy.ExperimentScheduler(
-        experiment=mushra_cfg["experiment"]))[0]
+    screen = whispy.mushra_screens(mushra_cfg)[0]
     ids = [screen["reference"]] + list(screen["test"])
     mushra = DragAndDropMUSHRA(screen=screen,
                                stimuli_handler=stub_handler_cls(ids),

@@ -82,7 +82,7 @@ pairs:
   - { a: hard_a, b: hard_b, name: hard (subtle) }
 
 # ----------------------------- Experiment ---------------------------------- #
-# How the notebook turns the pairs into a trial list.
+# How `whispy.abx_screens` turns the pairs into a trial list.
 experiment:
   repetitions: 8        # how many times each pair is presented
   shuffle_trials: true  # randomize the order of all trials

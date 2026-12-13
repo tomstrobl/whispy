@@ -113,7 +113,7 @@ questions:
     labels: ["softer", "sharper"]
 
 # Uncomment below to use PER-STIMULUS questions instead of the global list above.
-# The notebook will look up these per-stimulus definitions and pass them to ScaleTest.
+# `whispy.scale_test_screens` looks up these per-stimulus definitions and passes them to ScaleTest.
 #
 # per_stimulus_questions:
 #   smooth_dark:
