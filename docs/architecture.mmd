@@ -18,6 +18,7 @@ flowchart TB
         SCH["ExperimentScheduler<br/>drives MUSHRA & ScaleTest<br/>randomizes → yields screen dicts<br/>(incl. trial progress)"]
         SCR["mushra_screens() · abx_screens() · scale_test_screens() · staircase_screen()<br/>build screen dicts from the config"]
         STC["Staircase<br/>drives staircase N-AFC<br/>adaptive up/down (incl. trial progress)"]
+        RUN["run_mushra() · run_abx() · run_scale_test() · run_staircase()<br/>show the screens in one window<br/>(close it after the run or after an error)"]
     end
 
     subgraph UI["UI layer (PyQt6)"]
@@ -54,6 +55,9 @@ flowchart TB
     NB -->|"build_stimuli_handler(cfg)"| FAC
     NB --> STC
     NB --> SCR
+    NB -->|"screens, handler, parent=host"| RUN
+    RUN -->|"one blocking window per screen"| UI
+    RUN -->|"asks for the next screen"| STC
     SCR -->|"screen dicts (ABX)"| AB
     
     SCR -->|"screen dicts"| MU

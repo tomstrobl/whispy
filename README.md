@@ -87,7 +87,8 @@ progress.
 ## Architecture
 
 A Jupyter notebook (the *driver*) reads one self-contained YAML config, an *orchestrator*
-turns it into a sequence of screens, a *UI* presents each screen - all inside
+turns it into a sequence of screens, a *run function* (`whispy.run_<test>`)
+shows them one after the other, a *UI* presents each screen - all inside
 one shared experiment window - and plays its stimuli through the audio
 *interface*, and every screen's answers are collected into a results table,
 combined with a participant's ID.
@@ -113,6 +114,7 @@ flowchart TB
         SCH["ExperimentScheduler<br/>drives MUSHRA & ScaleTest<br/>randomizes → yields screen dicts<br/>(incl. trial progress)"]
         SCR["mushra_screens() · abx_screens() · scale_test_screens() · staircase_screen()<br/>build screen dicts from the config"]
         STC["Staircase<br/>drives staircase N-AFC<br/>adaptive up/down (incl. trial progress)"]
+        RUN["run_mushra() · run_abx() · run_scale_test() · run_staircase()<br/>show the screens in one window<br/>(close it after the run or after an error)"]
     end
 
     subgraph UI["UI layer (PyQt6)"]
@@ -149,6 +151,9 @@ flowchart TB
     NB -->|"build_stimuli_handler(cfg)"| FAC
     NB --> STC
     NB --> SCR
+    NB -->|"screens, handler, parent=host"| RUN
+    RUN -->|"one blocking window per screen"| UI
+    RUN -->|"asks for the next screen"| STC
     SCR -->|"screen dicts (ABX)"| AB
     
     SCR -->|"screen dicts"| MU

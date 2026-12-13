@@ -23,7 +23,7 @@ The rule that follows from this: **a new behaviour is a new config key with a sa
 Use the `whispy` conda environment (Python 3.13, built with `pip install -e .`). The base Anaconda Python cannot load PyQt6 on this machine.
 
 ```bash
-conda run -n whispy python -m pytest -q        # 167 tests, about 5 s, no display or sound device needed
+conda run -n whispy python -m pytest -q        # 204 tests, about 5 s, no display or sound device needed
 conda run -n whispy python -m pytest tests/test_staircase.py -q
 conda run -n whispy python -m pip install -e . # after changing dependencies in pyproject.toml
 ```
@@ -36,8 +36,9 @@ The tests cannot judge how a window looks, how a layout scales, or how anything 
 ```
 whispy/
   experiment_scheduler.py   ExperimentScheduler: experiment: block -> randomized screen dicts
-  staircase.py              Staircase: adaptive up/down rule, no Qt or audio imports
+  staircase.py              Staircase: adaptive up/down rule, simulate_staircase (dry run); no Qt or audio imports
   screens.py                mushra_screens, abx_screens, scale_test_screens, staircase_screen: config -> screen dicts
+  runners.py                run_mushra, run_abx, run_scale_test, run_staircase: show the screens in one window, collect the results
   interfaces/               StimuliHandler (ABC), SoundDevice, OSCHandler, build_stimuli_handler()
   ui/base.py                _BaseUIWindow, ensure_qapplication, resolve_screen, build_progress_widget
   ui/                       ExperimentHost, InfoWindow, Questionnaire, DragAndDropMUSHRA, NAFC, ABX,
@@ -60,8 +61,20 @@ docs/                       USER_MANUAL.md, architecture.mmd, images/
    - `whispy.Staircase.from_config(cfg)` for staircase N-AFC (its default `build_screen` is `whispy.staircase_screen(cfg, level)`),
    - `whispy.abx_screens(cfg)` for ABX.
    Screen building lives once, in `whispy/screens.py` and `Staircase.from_config`: change it there, never in a notebook.
-3. A UI class shows one screen, blocks until it is submitted, and returns a DataFrame from `get_results()`.
-4. The notebook collects the rows and saves a CSV.
+3. A run function shows the screens one after the other: `whispy.run_mushra`, `run_abx` and `run_scale_test` take `(screens, handler, config)`, `whispy.run_staircase` takes `(staircase, handler, config)`.
+   For each screen a UI class shows it, blocks until it is submitted, and returns a DataFrame from `get_results()`; the run function collects the rows and returns one DataFrame.
+4. The notebook saves a CSV (the full experiments pass `after_trial=autosaver.save` to the run function).
+
+The run loop lives once, in `whispy/runners.py`: change it there, never in a notebook.
+All four functions share these rules (`_run_screens` owns them; `run_staircase` repeats them around `Staircase.run`):
+
+- `parent=host` uses that open window and leaves it open after the run; without `parent` the function opens an `ExperimentHost(design=<the config's ui: block>)` and closes it after the run.
+- Any `BaseException` (also a kernel interrupt, a failing `after_trial`) closes the window, also a `parent`, and is raised again. The close itself cannot raise.
+- After such an error the rows of the completed screens are in `error.partial_results` (for a staircase they stay in `staircase.get_results()`).
+- Optional hooks: `after_trial(results)` after every screen, `run_trial(screen, parent)` to replace how one screen is shown (it returns the screen's rows, or a bool for the staircase), `debug=`.
+- `run_mushra` shows an `InfoWindow` before each screen with `block_changed`; the text is `ui.block_message` in the MUSHRA config (`null` shows none, a broken template falls back to the default).
+
+`whispy.simulate_staircase(cfg, p_correct=None, seed=0)` runs a staircase config with a simulated listener and returns the finished `Staircase`; the staircase notebooks use it as the dry run.
 
 ### Screen dict contracts
 
@@ -105,7 +118,7 @@ MUSHRA and ScaleTest accumulate: pass the running DataFrame back in.
 - **One `QApplication` per process**, created by `ensure_qapplication()` and kept in a module global; inside IPython it enables the `qt6` event loop. Windows are built and dropped many times in one kernel.
 - **Blocking is a private `QEventLoop`** in `wait_until_closed()`. Submit or Continue calls `unblock()`, which only releases that loop; the window stays open. Closing is the caller's explicit `close()`.
 - **Closing is guarded** by `_allow_close`, false unless `debug=True`. `debug=True` also enables the close button and relaxes the gates below.
-- **Host sharing**: any UI given `parent=` swaps its central widget into `parent._host` instead of opening a window. `ExperimentHost` is an empty host opened once per full experiment; every screen gets `parent=host` and the thank-you cell closes it. Run loops close the host in `except BaseException` so an error never leaves an unclosable fullscreen window.
+- **Host sharing**: any UI given `parent=` swaps its central widget into `parent._host` instead of opening a window. `ExperimentHost` is an empty host opened once per full experiment; every screen gets `parent=host` and the thank-you cell closes it. The run functions in `whispy/runners.py` close the host in `except BaseException` so an error never leaves an unclosable fullscreen window; the full experiments' other cells (setup, screen building) do the same by hand.
   Host sharing assumes the shared `window_size: fullscreen`: each UI lays out from its own config's size while the host keeps its own.
 - **Key handling is an application-level event filter owned by the current trial**, installed in `__init__` and removed in `unblock()` and `closeEvent`. A `keyPressEvent` override would deliver keys to the first instance that owns the host. Keys: N-AFC `1`-`9` and Enter; ABX `A`/`B`/`X` or `1`/`2`/`3`, arrows, Enter; ScaleTest Space or `P`, Enter; MUSHRA `R`.
 - **`self.screen` is the trial dict** in every test UI and shadows `QWidget.screen()`. Call `QWidget.screen(widget)` unbound, as `base.py` does.
@@ -135,6 +148,7 @@ MUSHRA and ScaleTest accumulate: pass the running DataFrame back in.
 
 - `tests/conftest.py` sets `QT_QPA_PLATFORM=offscreen` before Qt is imported and provides `StubHandler` (records `play` and `stop`), `pump()` (processes pending Qt events), `configs`, and minimal `abx_screen` and `nafc_screen` dicts.
 - UI tests construct with `blocking=False`, drive the private handlers (`_on_play_clicked`, `_on_submit_clicked`, ...), call `pump()`, then assert. They use the real files in `configs/`, so a config change can break a test.
+- Run-loop tests (`tests/test_runners.py`) replace `_BaseUIWindow.wait_until_closed` with a simulated participant that answers each blocking window through the private handlers, so the real loops run headless from start to end.
 - Plot tests force the `Agg` backend and write to `tmp_path`.
 - A new UI behaviour gets a headless test; a new `plot_*` gets a smoke test.
 
@@ -157,6 +171,7 @@ MUSHRA and ScaleTest accumulate: pass the running DataFrame back in.
 
 ## Conventions
 
+- The per-test names match: `<test>_screens(cfg)` builds, `run_<test>(...)` runs. Keep that pattern for a new test.
 - Private helpers and widgets are `_named`; public entry points are exported from `whispy/__init__.py`, `whispy/ui/__init__.py`, `whispy/interfaces/__init__.py` and `whispy/utils/__init__.py`. Keep those lists complete.
 - NumPy-style docstrings on public classes and functions, `from __future__ import annotations`, type hints, font family `"Helvetica"`.
 - Extend what exists (a `StimuliHandler` subclass, a question widget type in `questionnaire.py`, a config key) before adding a new code path. A new test UI follows `NAFC`: `_resolve_config()`, `_build_ui()`, the key filter, `unblock()` and `closeEvent` overrides, `get_results()`.

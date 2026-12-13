@@ -69,6 +69,11 @@ ui:
   # (progress_bar_color / progress_bar_background_color / progress_fontsize).
   show_progress: true
   progress_text: "Screen {current} of {total}"
+  # Info screen that `whispy.run_mushra` shows before the first rating screen
+  # of each block (markdown). The text may use the keys of the screen, e.g.
+  # {attribute}, {block_name} and {section_name}. Set it to null to show no
+  # info screen. Default if the key is missing: the text below.
+  block_message: "Please rate the {attribute} next."
 
 # ------------------------------ Attributes --------------------------------- #
 # Each attribute is one rating scale. The `experiment:` sections below pick an

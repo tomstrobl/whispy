@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from typing import Any, Callable, Dict, List, Optional, Sequence, Union
+import random
 import time
 
 import pandas
@@ -440,3 +441,74 @@ class Staircase:
         """
         columns = ["trial", "level_index", "level", "correct", "step", "reversal", "rt"]
         return pandas.DataFrame(self._history, columns=columns)
+
+
+def simulate_staircase(
+        config: Union[str, Dict[str, Any]],
+        *,
+        p_correct: Optional[Dict[Any, float]] = None,
+        seed: Optional[int] = 0,
+        **overrides: Any) -> Staircase:
+    """Run a staircase config with a simulated listener, without a window.
+
+    Use it as a dry run: it shows how many trials and reversals a config
+    gives and where the threshold lands, before a participant is seated.
+
+    Parameters
+    ----------
+    config : str or dict
+        Path to the staircase config (e.g. ``configs/staircase_n_afc.yml``)
+        or the config that :func:`whispy.utils.read_config` returned.
+    p_correct : dict, optional
+        The simulated listener: the probability of a correct answer for each
+        level in ``trial.levels``. By default the probability rises in equal
+        steps from just above chance (``1 / test.n_choices + 0.05``) at the
+        first, hardest level to ``0.98`` at the last, easiest level.
+    seed : int, optional
+        Seed of the random answers. The default ``0`` gives the same run on
+        every call; ``None`` gives a different run each time.
+    **overrides
+        Passed to :meth:`Staircase.from_config`, e.g. ``max_trials=20``.
+
+    Returns
+    -------
+    Staircase
+        The finished staircase: use its ``get_results()``, ``threshold()``,
+        ``n_reversals`` and ``reversal_levels()``.
+
+    Raises
+    ------
+    ValueError
+        If the config is not valid (see :meth:`Staircase.from_config`), or if
+        ``p_correct`` has no entry for a level or an entry outside 0..1.
+    """
+    cfg = read_config(config)
+    staircase = Staircase.from_config(cfg, **overrides)
+    levels = list(cfg["trial"]["levels"])
+
+    if p_correct is None:
+        n_choices = int((cfg.get("test") or {}).get("n_choices", 3))
+        lowest = min(1.0 / n_choices + 0.05, 0.98)
+        span = 0.98 - lowest
+        steps = max(len(levels) - 1, 1)
+        p_correct = {
+            level: lowest + span * index / steps
+            for index, level in enumerate(levels)}
+    else:
+        missing = [level for level in levels if level not in p_correct]
+        if missing:
+            raise ValueError(
+                f"`p_correct` has no entry for the level(s) {missing}.")
+        invalid = {
+            level: p_correct[level] for level in levels
+            if not 0 <= float(p_correct[level]) <= 1}
+        if invalid:
+            raise ValueError(
+                f"Every value of `p_correct` must be between 0 and 1, but "
+                f"got {invalid}.")
+
+    rng = random.Random(seed)
+    # `current_level` is the level of the trial until `update` is called
+    staircase.run(
+        lambda screen: rng.random() < float(p_correct[staircase.current_level]))
+    return staircase

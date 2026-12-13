@@ -50,3 +50,9 @@ Numbers are never reused. Closed items are struck through; long ones move to `cl
    Source: moving `check_stimuli` into the package, 2026-12-08, reading the notebooks.
    In the markdown cell "Welcome the participant" (id `2485ab4a06ba801d`) the paragraph "This cell also opens the **shared experiment window** ..." appears four times; the other full experiments have it once.
    Done when: the paragraph appears once.
+
+10. **On a 1920 x 1080 monitor the N-AFC screen is 5 px taller than the fullscreen window, so the progress bar touches the bottom edge and a shared window can leave fullscreen.**
+   Source: session moving the run loops into the package, 2026-12-13, comparing screenshots of each test with and without a host.
+   With the shipped `configs/staircase_n_afc.yml` and `window_size: fullscreen`, the minimum height of the N-AFC content is 1085 px on a simulated 1920 x 1080 screen (offscreen Qt). A standalone `NAFC` window stays at 1080 px and cuts the bottom 5 px, so there is no margin below the progress bar. Inside an `ExperimentHost` (every full experiment, and `whispy.run_staircase`) the window grows to 1085 px and reports `isFullScreen() == False`. On a simulated 800 x 800 screen the same happens to N-AFC (811 px) and to `ScaleTest` (803 px). ABX and MUSHRA fit at both sizes. Not checked on a real monitor: only a person can say what the participant sees.
+   Done when: the repro prints a content minimum height of at most 1080 and `fullscreen: True` after the trial, a headless test holds that for `NAFC` and `ScaleTest`, and a person has looked at the N-AFC screen on a 1080p monitor.
+   Repro: `.claude/backlog/repro/item-10/nafc_fullscreen_height.py`, run from the repo root with `conda run -n whispy python`.
