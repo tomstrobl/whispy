@@ -7,7 +7,7 @@ from typing import Optional, Union
 import matplotlib.pyplot as plt
 import pandas as pd
 
-from .summaries import wilson_interval
+from .summaries import _correctness, _parse_bool, wilson_interval
 
 
 class Plotting:
@@ -42,14 +42,14 @@ class Plotting:
         kind = str(kind).lower()
         if kind in {"staircase", "staircase_n_afc", "n_afc", "nafc"}:
             if "correct_bool" not in plot_df.columns and "correct" in plot_df.columns:
-                plot_df["correct_bool"] = plot_df["correct"].fillna(False).astype(bool)
+                plot_df["correct_bool"] = _correctness(plot_df)
             if "trial" not in plot_df.columns and "trial_id" in plot_df.columns:
                 plot_df["trial"] = plot_df["trial_id"]
             return plot_df
 
         if kind in {"abx", "abx_discrimination"}:
             if "correct_bool" not in plot_df.columns and "correct" in plot_df.columns:
-                plot_df["correct_bool"] = plot_df["correct"].fillna(False).astype(bool)
+                plot_df["correct_bool"] = _correctness(plot_df)
             return plot_df
 
         if kind in {"mushra", "drag_and_drop_mushra", "drag_and_drop"}:
@@ -206,11 +206,11 @@ class Plotting:
             raise ValueError(
                 f"results must contain '{correctness_col}' and 'rt' columns")
 
+        correct_mask = _parse_bool(plot_df[correctness_col], correctness_col)
         created_fig = ax is None
         if created_fig:
             _, ax = plt.subplots(figsize=(10, 6))
 
-        correct_mask = plot_df[correctness_col].fillna(False).astype(bool)
         values = []
         labels = []
         colors = []
@@ -252,12 +252,12 @@ class Plotting:
             raise ValueError(
                 f"results must contain '{correctness_col}' and 'rt' columns")
 
+        plot_df = plot_df.reset_index(drop=True)
+        correctness = _parse_bool(plot_df[correctness_col], correctness_col).astype(int)
         created_fig = ax is None
         if created_fig:
             _, ax = plt.subplots(figsize=(10, 6))
 
-        plot_df = plot_df.reset_index(drop=True)
-        correctness = plot_df[correctness_col].fillna(False).astype(int)
         rt = pd.to_numeric(plot_df["rt"], errors="coerce")
 
         correctness_series = correctness.rolling(window=window, min_periods=1).mean()
@@ -380,11 +380,12 @@ class Plotting:
         if "correct_bool" not in plot_df.columns:
             raise ValueError("results must contain a 'correct_bool' column")
 
+        plot_df["correct_bool"] = _parse_bool(
+            plot_df["correct_bool"], "correct_bool").astype(int)
         created_fig = ax is None
         if created_fig:
             _, ax = plt.subplots(figsize=(10, 6))
 
-        plot_df["correct_bool"] = plot_df["correct_bool"].fillna(False).astype(int)
         if condition_col in plot_df.columns:
             plot_df["group_label"] = (plot_df[condition_col].astype(str)
                                       + " / " + plot_df[group_col].astype(str))

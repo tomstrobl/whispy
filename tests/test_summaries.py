@@ -133,6 +133,68 @@ def test_abx_summary_names_a_missing_column():
         abx_summary(pd.DataFrame({"section_name": ["pair1"]}))
 
 
+def write_abx_csv(tmp_path, cells):
+    """Write an ABX CSV whose correct_bool column holds the given cells."""
+    path = tmp_path / "abx.csv"
+    path.write_text("section_name,correct_bool,rt\n"
+                    + "".join(f"pair1,{cell},1.0\n" for cell in cells),
+                    encoding="utf-8")
+    return path
+
+
+@pytest.mark.parametrize("true, false", [
+    ("True", "False"), ("TRUE", "FALSE"), ("true", "false"), ("1", "0")])
+def test_abx_summary_reads_the_accepted_spellings_of_true_and_false(
+        tmp_path, true, false):
+    path = write_abx_csv(tmp_path, [true, false, false, false])
+    summary = abx_summary(path)
+    assert summary.loc["overall", "n_correct"] == 1
+    assert summary.loc["overall", "percent_correct"] == 25.0
+
+
+@pytest.mark.parametrize("cells", [
+    ["WAHR", "FALSCH", "FALSCH", "FALSCH"],
+    ["yes", "no", "no", "no"],
+    ["TRUE", "FALSE", "FALSE", "no"],
+    ["1", "0", "0", "2"],
+])
+def test_abx_summary_refuses_any_other_value_and_names_it(tmp_path, cells):
+    # A German spreadsheet writes WAHR/FALSCH; any non-empty text used to
+    # count as correct, so 1 of 4 was reported as 100 %.
+    with pytest.raises(ValueError, match="correct_bool") as error:
+        abx_summary(write_abx_csv(tmp_path, cells))
+    unknown = [cell for cell in cells
+               if cell.lower() not in {"true", "false", "1", "0"}]
+    assert unknown[0] in str(error.value)
+
+
+def test_abx_summary_counts_an_empty_cell_as_incorrect(tmp_path):
+    path = write_abx_csv(tmp_path, ["True", "False", "False", ""])
+    summary = abx_summary(path)
+    assert summary.loc["overall", "n"] == 4
+    assert summary.loc["overall", "n_correct"] == 1
+
+
+def test_abx_summary_of_a_boolean_column_with_a_missing_value():
+    results = abx_results([("pair1", True), ("pair1", False),
+                           ("pair1", None), ("pair1", True)])
+    summary = abx_summary(results)
+    assert summary.loc["overall", "n"] == 4
+    assert summary.loc["overall", "n_correct"] == 2
+
+
+def test_abx_summary_without_correct_bool_compares_selected_and_correct():
+    # All four answers are wrong: 0 %, not the 100 % that the truth value
+    # of the letters "A"/"B" gives.
+    results = pd.DataFrame({"section_name": ["pair1"] * 4,
+                            "correct": list("ABAB"),
+                            "selected": list("BABA"), "rt": 1.0})
+    assert abx_summary(results).loc["overall", "percent_correct"] == 0.0
+    results["selected"] = ["A", "A", None, "B"]
+    summary = abx_summary(results)
+    assert summary.loc["overall", "n_correct"] == 2
+
+
 def test_summaries_name_a_missing_file(tmp_path):
     with pytest.raises(FileNotFoundError, match="nothing.csv"):
         abx_summary(tmp_path / "nothing.csv")

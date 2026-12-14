@@ -3,8 +3,9 @@ from __future__ import annotations
 
 from pathlib import Path
 from statistics import NormalDist
-from typing import Union
+from typing import Optional, Union
 
+import numpy as np
 import pandas as pd
 
 Results = Union[str, Path, pd.DataFrame]
@@ -58,6 +59,88 @@ def _require(results: pd.DataFrame, *columns: str) -> None:
             + ", ".join(repr(column) for column in missing))
 
 
+# The cell values a correctness column may hold, after ``str(...).lower()``.
+# A spreadsheet in another language writes other words (``WAHR``, ``VRAI``),
+# and ``yes``/``no`` is ambiguous: those are refused, never guessed.
+_TRUE_TEXT = frozenset({"true", "1", "1.0"})
+_FALSE_TEXT = frozenset({"false", "0", "0.0"})
+
+
+def _parse_bool(values: pd.Series, column: str) -> pd.Series:
+    """Map a correctness column to real booleans through a fixed table.
+
+    Accepted are real booleans, the text ``True``/``False`` in any case,
+    and ``1``/``0`` as number or text. A missing value counts as ``False``.
+    Any other value raises a ``ValueError`` that names it, so a CSV edited
+    in a spreadsheet cannot be counted as all correct without a word.
+    """
+    bad: list = []
+
+    def convert(value) -> bool:
+        if isinstance(value, (bool, np.bool_)):
+            return bool(value)
+        if value is None or (not isinstance(value, str) and pd.isna(value)):
+            return False
+        if isinstance(value, (int, float, np.integer, np.floating)):
+            if value in (0, 1):
+                return bool(value)
+        elif isinstance(value, str):
+            text = value.strip().lower()
+            if text in _TRUE_TEXT:
+                return True
+            if text in _FALSE_TEXT:
+                return False
+        if value not in bad:
+            bad.append(value)
+        return False
+
+    parsed = values.map(convert).astype(bool)
+    if bad:
+        shown = ", ".join(repr(value) for value in bad[:5])
+        more = f" and {len(bad) - 5} more" if len(bad) > 5 else ""
+        raise ValueError(
+            f"column {column!r} holds values that are not true or false: "
+            f"{shown}{more}. Accepted are True/False (in any case), 1/0 "
+            "and empty cells (counted as incorrect).")
+    return parsed
+
+
+def _id_text(value) -> Optional[str]:
+    """Return a stimulus or answer id as text, ``None`` when it is missing.
+
+    A whole float becomes an integer first, because a CSV column of numeric
+    ids with an empty cell is read as floats (``2.0``) while the other
+    column keeps integers (``2``).
+    """
+    if value is None or (not isinstance(value, str) and pd.isna(value)):
+        return None
+    if isinstance(value, (float, np.floating)) and float(value).is_integer():
+        return str(int(value))
+    return str(value)
+
+
+def _correctness(results: pd.DataFrame) -> pd.Series:
+    """Return one boolean per trial: was the answer correct?
+
+    The column ``correct_bool`` is used when the results have it. ABX and
+    N-AFC results without it (``correct`` and ``selected`` hold the correct
+    and the given answer) are scored as ``selected == correct``; a missing
+    answer is incorrect. Staircase results without it (``correct`` is
+    already true or false) use ``correct``.
+    """
+    if "correct_bool" in results.columns:
+        return _parse_bool(results["correct_bool"], "correct_bool")
+    if "correct" in results.columns and "selected" in results.columns:
+        selected = results["selected"].map(_id_text)
+        correct = results["correct"].map(_id_text)
+        return (selected.notna() & (selected == correct)).astype(bool)
+    if "correct" in results.columns:
+        return _parse_bool(results["correct"], "correct")
+    raise ValueError(
+        "results must contain the column 'correct_bool', or the columns "
+        "'correct' and 'selected'")
+
+
 def abx_summary(
     results: Results,
     group_col: str = "section_name",
@@ -69,7 +152,10 @@ def abx_summary(
     ----------
     results : pandas.DataFrame, str or Path
         The results of :func:`whispy.run_abx`, or the path of their CSV.
-        They need the column ``correct_bool``.
+        They need the column ``correct_bool`` (``True``/``False`` in any
+        case, ``1``/``0``, or empty for incorrect; any other value raises
+        a ``ValueError``), or else the columns ``correct`` and ``selected``,
+        which are then compared.
     group_col : str, optional
         The column that names the pair of a trial. The default is
         ``'section_name'``. If the results do not have it, the table has
@@ -87,8 +173,7 @@ def abx_summary(
         interval lies above 50 was discriminated.
     """
     results = _load(results)
-    _require(results, "correct_bool")
-    correct = results["correct_bool"].fillna(False).astype(bool)
+    correct = _correctness(results)
 
     def row(values: pd.Series) -> dict:
         n = int(len(values))

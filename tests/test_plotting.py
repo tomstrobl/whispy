@@ -181,3 +181,36 @@ def test_reference_value_explicit_wins(plotting, mushra_results):
     value = plotting._resolve_reference_value(mushra_results,
                                               reference_value=50)
     assert value == 50.0
+
+
+def test_abx_accuracy_without_correct_bool_compares_selected_and_correct(
+        plotting):
+    # All four answers are wrong: the bar used to reach 1.0 because the
+    # letters "A"/"B" are truthy.
+    results = pd.DataFrame({"section_name": ["pair1"] * 4,
+                            "correct": list("ABAB"),
+                            "selected": list("BABA"), "rt": [1.0] * 4})
+    _, ax = mpl_plt.subplots()
+    plotting.plot_abx_accuracy_by_section(results, ax=ax)
+    assert ax.patches[0].get_height() == 0.0
+
+
+def test_nafc_rows_without_correct_bool_compare_selected_and_correct(
+        plotting):
+    results = pd.DataFrame({"trial_id": [1, 2, 3], "correct": [2, 1, 3],
+                            "selected": [2.0, 3.0, None], "rt": [1.0] * 3})
+    plot_df = plotting.read_results(results, kind="n_afc")
+    assert plot_df["correct_bool"].tolist() == [True, False, False]
+
+
+def test_abx_plots_refuse_a_correctness_value_they_cannot_read(
+        plotting, tmp_path):
+    path = tmp_path / "abx.csv"
+    path.write_text("section_name,correct_bool,rt\n"
+                    "pair1,WAHR,1.0\npair1,FALSCH,1.0\n", encoding="utf-8")
+    for plot in (plotting.plot_abx_accuracy_by_section,
+                 plotting.plot_abx_rt_boxplot,
+                 plotting.plot_abx_correctness_rt_over_trials):
+        with pytest.raises(ValueError, match="'WAHR'"):
+            plot(path, save=False)
+    assert mpl_plt.get_fignums() == []
