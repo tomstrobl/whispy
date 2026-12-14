@@ -160,7 +160,8 @@ Numbers are never reused. Closed items are struck through; long ones move to `cl
      The shipped `welcome.yml` has short lines; a YAML `>` scalar in `welcome.yml`, `thanks.yml` or `ui.block_message` meets it.
      Fix direction: wrap the label at the available width with a fixed width, and measure width and height from the same layout; a short text must keep its narrow, centered box.
      Repro: `ui_shell_checks.py info_long`.
-   - **A16. A mapping for `content_area_size`, or a very large `window_size`, passes the load and raises when the first test screen is built, in a full experiment after welcome and consent.** [reproduced; re-run]
+   - ~~**A16. A mapping for `content_area_size`, or a very large `window_size`, passes the load and raises when the first test screen is built, in a full experiment after welcome and consent.**~~ [reproduced; re-run]
+     Closed 2026-12-14 on `night/ui-area-size-failsafe`: a non-pair `content_area_size` fills the window, a `window_size` that is not two finite numbers falls back, a pair larger than the virtual desktop is clamped to it, and a progress `total` beyond Qt's `int` range shows the same fraction on a 0..1000 bar; `degenerate_real` runs all 20 trials for the three values, `tests/test_size_failsafe.py` (10 of 28 cases failed before).
      Where: `whispy/ui/base.py:368` (`_resolve_area_size` catches `TypeError, ValueError, IndexError`, not `KeyError`), `:334` (`_resolve_window_size` catches `TypeError, ValueError`, not `OverflowError`), `:237` (`bar.setRange(0, total)` outside its `try`).
      Through `Staircase.from_config` and `whispy.run_staircase`: `content_area_size: {x: 75, y: 80}` gives `KeyError: 0`; `window_size: [.inf, 600]` and `[1e12, 600]` give `OverflowError`; `content_area_size: "wide"` and `window_size: "big"` fall back and run all 20 trials.
      `build_progress_widget` with `total: 2**31` raises the same `OverflowError`.
