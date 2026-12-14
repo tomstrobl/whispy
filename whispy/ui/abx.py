@@ -24,7 +24,7 @@ from whispy.interfaces import StimuliHandler, SoundDevice
 from whispy.utils import load_design, read_config
 from whispy.utils._markdown import format_markdown
 
-from .base import _BaseUIWindow, build_progress_widget
+from .base import _BaseUIWindow, build_progress_widget, require_stimuli_handler
 from .info_window import InfoWindow
 
 # Directory containing this file. Required for default configs
@@ -52,8 +52,10 @@ class ABX(_BaseUIWindow):
         pair). May carry ``x`` (the id played as X, must equal ``a`` or ``b``);
         if absent, X is drawn at random. Optional metadata: ``task``, ``block``,
         ``section``, ``trial_id``, ``block_name``, ``section_name``.
-    stimuli_handler : StimuliHandler, optional
-        Handler used to play stimuli. If ``None``, ``SoundDevice()`` is used.
+    stimuli_handler : StimuliHandler
+        Handler used to play stimuli. Required: build it with
+        ``whispy.interfaces.build_stimuli_handler(config, stimuli_dir)``.
+        ``None`` raises a ``TypeError``.
     abx_config : str or dict, optional
         The ABX config — a YAML path or an already-loaded dict (its ``ui:``
         and ``test:`` blocks are used). If ``None``, ``configs/abx.yml`` from
@@ -72,12 +74,14 @@ class ABX(_BaseUIWindow):
         self,
         *,
         screen: Optional[Dict[str, Any]] = None,
-        stimuli_handler: Optional[StimuliHandler] = None,
+        stimuli_handler: StimuliHandler,
         abx_config: Optional[str] = None,
         blocking: bool = True,
         debug: bool = False,
         parent: Optional[QMainWindow] = None,
     ) -> None:
+        # fail before any window exists if there is nothing to play with
+        stimuli_handler = require_stimuli_handler(stimuli_handler, "ABX")
         super().__init__(blocking=bool(blocking), debug=bool(debug), parent=parent)
 
         # default screen for quick tests
@@ -94,7 +98,7 @@ class ABX(_BaseUIWindow):
         self.screen = screen
 
         # stimuli handler
-        self.stimuli_handler = stimuli_handler if stimuli_handler is not None else SoundDevice()
+        self.stimuli_handler = stimuli_handler
 
         # load UI/test config and resolve all settings once
         if abx_config is None:

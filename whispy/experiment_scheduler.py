@@ -44,8 +44,12 @@ class ExperimentScheduler():
 
         # create the scheduler from a combined experiment config (it reads the
         # `experiment:` block)
-        scheduler = whispy.ExperimentScheduler(
-            experiment="configs/drag_and_drop_mushra.yml")
+        config = "configs/drag_and_drop_mushra.yml"
+        scheduler = whispy.ExperimentScheduler(experiment=config)
+
+        # the handler that plays the stimuli (it follows the `output:` key)
+        handler = whispy.interfaces.build_stimuli_handler(
+            config, "examples/demo_stimuli/mushra")
 
         # initalize results
         results = None
@@ -57,7 +61,9 @@ class ExperimentScheduler():
             print(screen)
 
             # run a drag and drop MUSHRA-like experiment
-            mushra_like = whispy.ui.DragAndDropMUSHRA(screen=screen)
+            mushra_like = whispy.ui.DragAndDropMUSHRA(
+                screen=screen, stimuli_handler=handler,
+                drag_and_drop_mushra=config)
 
             # update results
             results = mushra_like.get_results(results)

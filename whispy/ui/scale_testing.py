@@ -27,7 +27,7 @@ from whispy.interfaces import StimuliHandler, SoundDevice
 from whispy.utils import load_design, read_config
 from whispy.utils._markdown import format_markdown
 
-from .base import _BaseUIWindow, build_progress_widget
+from .base import _BaseUIWindow, build_progress_widget, require_stimuli_handler
 from .info_window import InfoWindow
 
 # Directory containing this file. Required for default configs
@@ -122,8 +122,10 @@ class ScaleTest(_BaseUIWindow):
         ``block_name``, ``section_name``, ``progress``, ``questions`` (a list
         of question dicts to use for this stimulus, overriding the config's
         global questions list).
-    stimuli_handler : StimuliHandler, optional
-        Handler used to play stimuli. If ``None``, ``SoundDevice()`` is used.
+    stimuli_handler : StimuliHandler
+        Handler used to play stimuli. Required: build it with
+        ``whispy.interfaces.build_stimuli_handler(config, stimuli_dir)``.
+        ``None`` raises a ``TypeError``.
     scale_test_config : str or dict, optional
         The scale-testing config — a YAML path or an already-loaded dict (its
         ``ui:`` and ``questions:`` blocks are used). If ``None``,
@@ -142,12 +144,14 @@ class ScaleTest(_BaseUIWindow):
         self,
         *,
         screen: Optional[Dict[str, Any]] = None,
-        stimuli_handler: Optional[StimuliHandler] = None,
+        stimuli_handler: StimuliHandler,
         scale_test_config: Optional[str] = None,
         blocking: bool = True,
         debug: bool = False,
         parent: Optional[QMainWindow] = None,
     ) -> None:
+        # fail before any window exists if there is nothing to play with
+        stimuli_handler = require_stimuli_handler(stimuli_handler, "ScaleTest")
         super().__init__(blocking=bool(blocking), debug=bool(debug), parent=parent)
 
         # default screen for quick tests
@@ -164,7 +168,7 @@ class ScaleTest(_BaseUIWindow):
         self._stimulus = self.screen.get("stimulus")
 
         # stimuli handler
-        self.stimuli_handler = stimuli_handler if stimuli_handler is not None else SoundDevice()
+        self.stimuli_handler = stimuli_handler
 
         # load UI config and resolve all settings once
         if scale_test_config is None:

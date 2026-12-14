@@ -1,8 +1,13 @@
 from __future__ import annotations
 
-from .base import _BaseUIWindow, build_progress_widget, style_qpushbutton
+from .base import (
+    _BaseUIWindow,
+    build_progress_widget,
+    require_stimuli_handler,
+    style_qpushbutton,
+)
 from .info_window import InfoWindow
-from whispy.interfaces import StimuliHandler, SoundDevice
+from whispy.interfaces import StimuliHandler
 from whispy.utils import load_design, read_config
 from whispy.utils._markdown import format_markdown
 
@@ -50,8 +55,10 @@ class DragAndDropMUSHRA(_BaseUIWindow):
         stimulus ids), ``attribute`` and metadata (``block``, ``section``,
         ``block_name``, ``section_name``, ``progress``). If not provided a
         minimal default is used for quick testing.
-    stimuli_handler : StimuliHandler, optional
-        Handler used to play stimuli. If ``None``, ``SoundDevice()`` is used.
+    stimuli_handler : StimuliHandler
+        Handler used to play stimuli. Required: build it with
+        ``whispy.interfaces.build_stimuli_handler(config, stimuli_dir)``.
+        ``None`` raises a ``TypeError``.
     attributes : str or dict, optional
         Rating-scale definitions (attribute name -> ``{task, description,
         values, labels, neutral_value}``), as a path or dict. Overrides the
@@ -77,13 +84,15 @@ class DragAndDropMUSHRA(_BaseUIWindow):
         self,
         *,
         screen: Optional[Dict] = None,
-        stimuli_handler: Optional[StimuliHandler] = None,
+        stimuli_handler: StimuliHandler,
         attributes: Optional[str] = None,
         drag_and_drop_mushra: Optional[str] = None,
         blocking: Optional[bool] = True,
         debug: Optional[bool] = False,
         parent: Optional[QMainWindow] = None,
     ) -> None:
+        # fail before any window exists if there is nothing to play with
+        stimuli_handler = require_stimuli_handler(stimuli_handler, "DragAndDropMUSHRA")
         super().__init__(blocking=bool(blocking), debug=bool(debug), parent=parent)
 
         # initialize experimental parameters ----------------------------------
@@ -102,10 +111,6 @@ class DragAndDropMUSHRA(_BaseUIWindow):
 
         self.screen = screen
         self._key_filter_installed = False
-
-        # initialize default audio handler if it was not passed
-        if stimuli_handler is None:
-            stimuli_handler = SoundDevice()
 
         self.stimuli_handler: StimuliHandler = stimuli_handler
 

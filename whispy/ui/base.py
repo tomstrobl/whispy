@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import sys
 import os
-from typing import Optional
+from typing import Any, Optional
 
 from PyQt6.QtCore import QEventLoop, Qt, QTimer
 from PyQt6.QtGui import QCloseEvent, QCursor, QFont, QScreen
@@ -110,6 +110,40 @@ def resolve_screen(setting: object = None) -> QScreen:
         return primary
 
     return primary
+
+
+def require_stimuli_handler(stimuli_handler: Any, ui_name: str) -> Any:
+    """Return the stimuli handler of a test UI, or raise if there is none.
+
+    A test UI cannot build a handler itself: the handler needs the experiment
+    config and the stimuli folder. Each UI calls this before it builds a
+    window, so a missing handler stops the caller at once and not at the first
+    (silently failing) playback.
+
+    Parameters
+    ----------
+    stimuli_handler : StimuliHandler or None
+        The value passed to the UI as ``stimuli_handler``.
+    ui_name : str
+        Class name of the UI, named in the error message.
+
+    Returns
+    -------
+    StimuliHandler
+        ``stimuli_handler``, unchanged.
+
+    Raises
+    ------
+    TypeError
+        If ``stimuli_handler`` is ``None``.
+    """
+    if stimuli_handler is None:
+        raise TypeError(
+            f"{ui_name} needs a stimuli handler, but stimuli_handler is None. "
+            "Build one with whispy.interfaces.build_stimuli_handler(config, "
+            f"stimuli_dir) and pass it as {ui_name}(stimuli_handler=...)."
+        )
+    return stimuli_handler
 
 
 def style_qpushbutton(

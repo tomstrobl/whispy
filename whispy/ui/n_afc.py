@@ -24,7 +24,7 @@ from whispy.interfaces import StimuliHandler, SoundDevice
 from whispy.utils import load_design, read_config
 from whispy.utils._markdown import format_markdown
 
-from .base import _BaseUIWindow, build_progress_widget
+from .base import _BaseUIWindow, build_progress_widget, require_stimuli_handler
 from .info_window import InfoWindow
 
 # Directory containing this file. Required for default configs
@@ -38,15 +38,17 @@ class NAFC(_BaseUIWindow):
     -----
     - Minimal, modular scaffold following the project's UI patterns.
     - Config-driven via ``configs/n_afc.yml``.
-    - Uses a ``StimuliHandler`` (default ``SoundDevice``) to play stimuli by id.
+    - Uses a ``StimuliHandler`` to play stimuli by id.
 
     Parameters
     ----------
     screen : dict, optional
         Trial description containing metadata and the ``test`` choices. If not
         provided a minimal default is used for quick testing.
-    stimuli_handler : StimuliHandler, optional
-        Handler used to play stimuli. If ``None``, ``SoundDevice()`` is used.
+    stimuli_handler : StimuliHandler
+        Handler used to play stimuli. Required: build it with
+        ``whispy.interfaces.build_stimuli_handler(config, stimuli_dir)``.
+        ``None`` raises a ``TypeError``.
     n_afc_config : str or dict, optional
         The N-AFC config — a YAML path or an already-loaded dict (e.g. a
         combined experiment config such as ``configs/staircase_n_afc.yml``;
@@ -71,12 +73,14 @@ class NAFC(_BaseUIWindow):
         self,
         *,
         screen: Optional[Dict[str, Any]] = None,
-        stimuli_handler: Optional[StimuliHandler] = None,
+        stimuli_handler: StimuliHandler,
         n_afc_config: Optional[str] = None,
         blocking: bool = True,
         debug: bool = False,
         parent: Optional[QMainWindow] = None,
     ) -> None:
+        # fail before any window exists if there is nothing to play with
+        stimuli_handler = require_stimuli_handler(stimuli_handler, "NAFC")
         super().__init__(blocking=bool(blocking), debug=bool(debug), parent=parent)
 
         # default screen for quick tests
@@ -96,7 +100,7 @@ class NAFC(_BaseUIWindow):
         self.screen = screen
 
         # stimuli handler
-        self.stimuli_handler = stimuli_handler if stimuli_handler is not None else SoundDevice()
+        self.stimuli_handler = stimuli_handler
 
         # load UI/test config and resolve all settings once
         if n_afc_config is None:

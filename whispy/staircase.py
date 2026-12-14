@@ -90,8 +90,14 @@ class Staircase:
         staircase = whispy.Staircase(files, build_screen=build_screen,
                                      n_up=1, n_down=2)
 
+        # the handler that plays the stimuli (it follows the `output:` key)
+        config = "configs/staircase_n_afc.yml"
+        handler = whispy.interfaces.build_stimuli_handler(
+            config, "examples/demo_stimuli/staircase")
+
         def run_trial(screen):
-            naf = whispy.ui.NAFC(screen=screen)
+            naf = whispy.ui.NAFC(screen=screen, stimuli_handler=handler,
+                                 n_afc_config=config)
             return bool(naf.get_results()["correct_bool"].iloc[0])
 
         results = staircase.run(run_trial)
