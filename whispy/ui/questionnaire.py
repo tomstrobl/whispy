@@ -1,12 +1,13 @@
 from __future__ import annotations
 
+import math
 import os
 from dataclasses import dataclass
 from typing import Any, Optional
 
 import pandas
-from PyQt6.QtCore import Qt, pyqtSignal
-from PyQt6.QtGui import QColor, QDoubleValidator, QFont, QFontMetrics
+from PyQt6.QtCore import QLocale, Qt, pyqtSignal
+from PyQt6.QtGui import QColor, QFont, QFontMetrics, QValidator
 from PyQt6.QtWidgets import (
     QApplication,
     QButtonGroup,
@@ -449,6 +450,55 @@ class _TextBoxQuestionWidget(_BaseQuestionWidget):
         return self.input.toPlainText().strip()
 
 
+def _parse_number(text: str, locale: QLocale) -> Optional[float]:
+    """Read a typed number, or return ``None`` when it is not one.
+
+    The text is read with the participant's locale first, so ``1.000`` is
+    1000 on a German system and ``1,000`` is 1000 on an English one. Text the
+    locale cannot read is tried with the C locale (``.`` as the decimal point)
+    and then, with exactly one ``,`` and no ``.``, with ``,`` as the decimal
+    point, so ``1.5`` and ``1,5`` give 1.5 on every system. Anything else,
+    and any value that is not finite, is not a number.
+    """
+    text = text.strip()
+    if not text:
+        return None
+    candidates = [(locale, text), (QLocale.c(), text)]
+    if text.count(",") == 1 and "." not in text:
+        candidates.append((QLocale.c(), text.replace(",", ".")))
+    for reader, candidate in candidates:
+        value, ok = reader.toDouble(candidate)
+        if ok and math.isfinite(value):
+            return float(value)
+    return None
+
+
+class _NumericValidator(QValidator):
+    """Accept exactly the text that :func:`_parse_number` reads as a number.
+
+    Characters that cannot be part of a number are refused while typing;
+    any other text that is not (yet) a number is intermediate, so the field
+    keeps it and the question counts as not answered.
+    """
+
+    def __init__(self, locale: QLocale, parent: Optional[QWidget] = None) -> None:
+        super().__init__(parent)
+        self._number_locale = locale
+        self._allowed = set("0123456789+-.,") | {
+            locale.decimalPoint(),
+            locale.groupSeparator(),
+            locale.negativeSign(),
+            locale.positiveSign(),
+        }
+
+    def validate(self, text: str, pos: int):
+        if any(char not in self._allowed for char in text):
+            return QValidator.State.Invalid, text, pos
+        if _parse_number(text, self._number_locale) is None:
+            return QValidator.State.Intermediate, text, pos
+        return QValidator.State.Acceptable, text, pos
+
+
 class _NumericQuestionWidget(_BaseQuestionWidget):
 
     def __init__(
@@ -466,21 +516,16 @@ class _NumericQuestionWidget(_BaseQuestionWidget):
         self.input.setStyleSheet(
             f"background-color: {response_color}; color: {font_color}; border: 1px solid {font_color};"
         )
-        validator = QDoubleValidator(self)
-        validator.setNotation(QDoubleValidator.Notation.StandardNotation)
-        self.input.setValidator(validator)
+        # The field and the stored answer read the text with one rule, so a
+        # number the field accepts is exactly the number that is saved.
+        self._locale = QLocale()
+        self.input.setValidator(_NumericValidator(self._locale, self))
         self.input.setFixedWidth(_char_width(self.input.font(), int(ui_cfg["width_numeric_response"])))
         self.input.textChanged.connect(self.answerChanged)
         self.input_row.addWidget(self.input)
 
     def _parse_numeric(self) -> Optional[float]:
-        text = self.input.text().strip().replace(",", ".")
-        if not text:
-            return None
-        try:
-            return float(text)
-        except ValueError:
-            return None
+        return _parse_number(self.input.text(), self._locale)
 
     def is_answered(self) -> bool:
         return self._parse_numeric() is not None
