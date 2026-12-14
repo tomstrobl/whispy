@@ -905,6 +905,7 @@ class ScaleTest(_BaseUIWindow):
             fontsize=self._task_fontsize,
             fontcolor=self._fontcolor,
             blocking=False,
+            screen_of=self,
         )
 
     # --------------------------------------------------------------- keyboard

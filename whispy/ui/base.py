@@ -4,7 +4,7 @@ import sys
 import os
 from typing import Any, Optional
 
-from PyQt6.QtCore import QEventLoop, Qt, QTimer
+from PyQt6.QtCore import QEventLoop, QPoint, Qt, QTimer
 from PyQt6.QtGui import (
     QCloseEvent,
     QCursor,
@@ -493,12 +493,16 @@ class _BaseUIWindow(QMainWindow):
         drop = min(int(max_drop), free - top_offset)
         return top_offset, max(0, drop)
 
-    def _move_host_to_screen(self, screen: QScreen) -> None:
+    def _move_host_to_screen(
+        self, screen: QScreen, center: Optional[QPoint] = None,
+    ) -> None:
         """Associate the host window with ``screen`` and center it there.
 
-        The top-left corner is clamped into the screen's available geometry so
-        the window (and its title bar) always stays reachable, even when it is
-        larger than the target screen.
+        ``center`` (global coordinates) replaces the center of the screen's
+        available geometry, for example to center a popup on the window that
+        opened it. The top-left corner is clamped into the screen's available
+        geometry so the window (and its title bar) always stays reachable,
+        even when it is larger than the target screen.
         """
         host = self._host
         try:
@@ -516,7 +520,7 @@ class _BaseUIWindow(QMainWindow):
 
         available = screen.availableGeometry()
         frame = host.frameGeometry()
-        frame.moveCenter(available.center())
+        frame.moveCenter(available.center() if center is None else center)
         x = max(available.left(),
                 min(frame.left(), available.right() - frame.width() + 1))
         y = max(available.top(),

@@ -373,6 +373,7 @@ class DragAndDropMUSHRA(_BaseUIWindow):
             fontsize=self.drag_area._fontsize,
             fontcolor=self.drag_area._fontcolor,
             blocking=False,
+            screen_of=self,
         )
 
     def get_results(
@@ -596,6 +597,7 @@ class _MainWindow(QWidget):
             fontsize=self._fontsize,
             fontcolor=self._fontcolor,
             blocking=False,
+            screen_of=self,
         )
 
     def _on_stop_button_clicked(self) -> None:

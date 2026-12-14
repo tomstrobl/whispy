@@ -163,6 +163,7 @@ class Questionnaire(_BaseUIWindow):
                 fontsize=font_size,
                 fontcolor=font_color,
                 blocking=False,
+                screen_of=self,
             )
             return
 

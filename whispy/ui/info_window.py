@@ -13,7 +13,7 @@ import math
 from typing import Optional
 
 from PyQt6.QtCore import Qt
-from PyQt6.QtGui import QCloseEvent, QColor, QFont, QFontMetricsF
+from PyQt6.QtGui import QCloseEvent, QColor, QFont, QFontMetricsF, QScreen
 from PyQt6.QtWidgets import QFrame, QHBoxLayout, QLabel, QMainWindow, QPushButton, QScrollArea, QVBoxLayout, QWidget
 
 # Module-level registry of top-level InfoWindows that are not stored by the user.
@@ -80,6 +80,12 @@ class InfoWindow(_BaseUIWindow):
         The host's central widget is replaced with this UI's content.
         The OS window is not opened or resized. Call ``close()`` on any UI
         instance sharing the host to close the window.
+    screen_of : QWidget, optional
+        The window that opens this popup, for example a test UI whose
+        submit gate failed. A standalone popup opens on the monitor that
+        window is on, centered on it, instead of on the ``screen:``
+        setting of ``configs/design.yml``. Ignored when that window is not
+        visible, and when ``parent`` is given.
     """
 
     def __init__(
@@ -95,8 +101,10 @@ class InfoWindow(_BaseUIWindow):
         blocking: bool = True,
         debug: bool = False,
         parent: Optional[QMainWindow] = None,
+        screen_of: Optional[QWidget] = None,
     ) -> None:
         super().__init__(blocking=blocking, debug=debug, parent=parent)
+        self._screen_of = screen_of
 
         # Fall back to the global theme so standalone info screens match the
         # other listening-test UIs. Explicit args still win.
@@ -254,11 +262,43 @@ class InfoWindow(_BaseUIWindow):
         if not self._fullscreen and self._host is self:
             self._host.adjustSize()
 
+    def _opener_window(self) -> Optional[QWidget]:
+        """Return the visible top-level window given as ``screen_of``, or None."""
+        opener = self._screen_of
+        if opener is None:
+            return None
+        try:
+            # A test UI given parent= is never shown itself: its content
+            # lives in the shared host.
+            window = opener._host if isinstance(opener, _BaseUIWindow) else opener.window()
+            if window is not None and window is not self._host and window.isVisible():
+                return window
+        except RuntimeError:  # the opener's C++ object is already deleted
+            pass
+        return None
+
+    def _target_screen(self) -> QScreen:
+        # A popup opened by a test window goes on that window's monitor, not
+        # on the design.yml screen; a visible popup stays where it is.
+        if not self._host.isVisible():
+            opener = self._opener_window()
+            if opener is not None:
+                screen = QWidget.screen(opener)
+                if screen is not None:
+                    return screen
+        return super()._target_screen()
+
     def _center_on_screen(self) -> None:
         # Re-center with the now-accurate frame geometry, staying on the
         # target screen (a popup shown over a running test stays on the
-        # test's screen, see _BaseUIWindow._target_screen()).
-        self._move_host_to_screen(self._target_screen())
+        # test's screen, see _BaseUIWindow._target_screen()), and centered
+        # on the window that opened it when there is one.
+        screen = self._target_screen()
+        opener = self._opener_window()
+        center = None
+        if opener is not None and QWidget.screen(opener) is screen:
+            center = opener.frameGeometry().center()
+        self._move_host_to_screen(screen, center)
 
     def _measure_markdown(self, max_text_width: int) -> tuple[int, int]:
         """Return the label's width and height when wrapped at ``max_text_width``.

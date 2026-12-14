@@ -337,11 +337,12 @@ response time `rt` in seconds.
 - Useful `design.yml` keys: `window_size` (`"fullscreen"` or `[width,
   height]`), `screen` (which monitor windows open on: `"primary"`,
   `"cursor"`, or a monitor index/name - handy when the experimenter's screen
-  differs from the participant's), `info_max_text_width` (where a long
-  line on a welcome, thank-you or block message wraps, in characters;
-  `null` wraps only at the screen edge; set it in `design.yml` itself, as
-  the info screens do not read a test's `ui:` block), and one `*_fontsize`
-  key per on-screen text.
+  differs from the participant's; a hint such as "listen to every sound
+  first" opens on the monitor of the test window that shows it),
+  `info_max_text_width` (where a long line on a welcome, thank-you or block
+  message wraps, in characters; `null` wraps only at the screen edge; set it
+  in `design.yml` itself, as the info screens do not read a test's `ui:`
+  block), and one `*_fontsize` key per on-screen text.
 - A **"Trial X of Y" progress bar** can be switched on per test with
   `show_progress: true` in its `ui:` block; the wording is set with
   `progress_text`.
