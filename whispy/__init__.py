@@ -6,11 +6,13 @@ from . import ui
 from . import interfaces
 from . import utils
 from .utils import abx_summary, scale_test_summary
-from .runners import run_abx, run_mushra, run_scale_test, run_staircase
+from .runners import (
+    WindowClosedError, run_abx, run_mushra, run_scale_test, run_staircase)
 
 __all__ = [
     'ExperimentScheduler',
     'Staircase',
+    'WindowClosedError',
     'abx_screens',
     'abx_summary',
     'mushra_screens',

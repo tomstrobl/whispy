@@ -282,6 +282,7 @@ class InfoWindow(_BaseUIWindow):
         # not linger. closeEvent also quits any blocking loop, so a blocking
         # caller still returns after the participant clicks Continue.
         if self._host is self:
+            self._released = True
             self._allow_close = True
             QMainWindow.close(self)
             return

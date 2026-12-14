@@ -253,6 +253,7 @@ class ParticipantID(_BaseUIWindow):
         # Standalone window: close it so the simple `ParticipantID().get_id()`
         # usage leaves no lingering window. When a host is reused, just unblock.
         if self._host is self:
+            self._released = True
             self.close()
         else:
             self.unblock()

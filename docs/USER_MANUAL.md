@@ -357,6 +357,15 @@ In the full-experiment notebooks the shared window stays open between cells
 on purpose; it is closed by the thank-you cell, and after an error you can
 always close it by running `host.close()` in a new cell.
 
+**`WindowClosedError` during a test.**
+The window was closed before the participant submitted the current screen
+(with `debug=True` the ✕ button works), or the test cell was run again after
+the thank-you cell had closed the shared window. The run stops there and
+never writes a row for a screen nobody answered: the results file holds only
+the completed screens, which are also in `sys.last_value.partial_results`
+(for a staircase, in `staircase.get_results()`). To run the test again, run
+the notebook again from the welcome cell, so that a new window opens.
+
 **`ValueError` when the notebook loads the stimuli.**
 Read the message - it tells you exactly which rule from section 8 was broken
 (clipping file, mixed sampling rates, missing or empty file, or an id used in the

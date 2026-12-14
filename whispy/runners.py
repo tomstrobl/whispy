@@ -18,6 +18,10 @@ All of them handle the window in the same way:
 - If anything goes wrong (an error, or an interrupt of the notebook kernel),
   the window is closed before the error is raised again. A window that a
   participant cannot close never stays on the screen.
+- If the window is closed during a screen (with ``debug=True`` its close
+  button works), or is not open when a screen should be shown (a ``parent``
+  that was closed before), the run stops with a :class:`WindowClosedError`.
+  A screen that was not submitted never gives a result row.
 """
 from __future__ import annotations
 
@@ -30,13 +34,38 @@ from .interfaces import StimuliHandler
 from .ui import ABX, NAFC, DragAndDropMUSHRA, ExperimentHost, InfoWindow, ScaleTest
 from .utils.config import read_config
 
-__all__ = ['run_abx', 'run_mushra', 'run_scale_test', 'run_staircase']
+__all__ = [
+    'WindowClosedError', 'run_abx', 'run_mushra', 'run_scale_test',
+    'run_staircase']
 
 Config = Union[str, Dict[str, Any]]
 Screen = Dict[str, Any]
 
 # shown before the first rating screen of a MUSHRA block, see `run_mushra`
 _DEFAULT_BLOCK_MESSAGE = "Please rate the {attribute} next."
+
+
+class WindowClosedError(RuntimeError):
+    """A run stopped because its window was closed before a screen was submitted.
+
+    The window was closed during a screen (with ``debug=True`` its close
+    button works), or it was not open when the screen should be shown, for
+    example a ``parent`` host that the thank-you cell had closed. Like any
+    other error that stops a run, the error carries the results of the
+    completed screens in its attribute ``partial_results``; a staircase keeps
+    them in ``staircase.get_results()``.
+    """
+
+
+def _require_released(window: Any, what: str) -> None:
+    """Stop the run if ``window`` was closed instead of submitted."""
+    if window.released:
+        return
+    raise WindowClosedError(
+        f"The window was closed, or was not open, before the participant "
+        f"submitted the {what}, so the run stopped. To run again after the "
+        f"window was closed, open a new ExperimentHost, or run without "
+        f"`parent`.")
 
 
 class _SafeDict(dict):
@@ -180,7 +209,9 @@ def run_abx(
     -----
     If a trial or ``after_trial`` raises, the window is closed (also a
     ``parent``), and the error is raised again. The results of the completed
-    trials are then in the attribute ``partial_results`` of the error.
+    trials are then in the attribute ``partial_results`` of the error. A
+    window that is closed during a trial, or is not open, raises
+    :class:`WindowClosedError` in the same way.
     """
     config = read_config(config)
 
@@ -188,6 +219,7 @@ def run_abx(
         window = ABX(
             screen=screen, stimuli_handler=stimuli_handler,
             abx_config=config, blocking=True, debug=debug, parent=host)
+        _require_released(window, "ABX trial")
         return window.get_results()
 
     return _run_screens(
@@ -243,7 +275,9 @@ def run_scale_test(
     -----
     If a screen or ``after_trial`` raises, the window is closed (also a
     ``parent``), and the error is raised again. The results of the completed
-    screens are then in the attribute ``partial_results`` of the error.
+    screens are then in the attribute ``partial_results`` of the error. A
+    window that is closed during a screen, or is not open, raises
+    :class:`WindowClosedError` in the same way.
     """
     config = read_config(config)
 
@@ -251,6 +285,7 @@ def run_scale_test(
         window = ScaleTest(
             screen=screen, stimuli_handler=stimuli_handler,
             scale_test_config=config, blocking=True, debug=debug, parent=host)
+        _require_released(window, "scale-testing screen")
         return window.get_results()
 
     return _run_screens(
@@ -325,7 +360,9 @@ def run_mushra(
     -----
     If a screen or ``after_trial`` raises, the window is closed (also a
     ``parent``), and the error is raised again. The results of the completed
-    screens are then in the attribute ``partial_results`` of the error.
+    screens are then in the attribute ``partial_results`` of the error. A
+    window that is closed during a screen, or is not open, raises
+    :class:`WindowClosedError` in the same way.
     """
     config = read_config(config)
 
@@ -333,11 +370,14 @@ def run_mushra(
         if screen.get('block_changed'):
             message = _block_message(config, screen)
             if message is not None:
-                InfoWindow(message, blocking=True, debug=debug, parent=host)
+                info = InfoWindow(
+                    message, blocking=True, debug=debug, parent=host)
+                _require_released(info, "info screen of the block")
         window = DragAndDropMUSHRA(
             screen=screen, stimuli_handler=stimuli_handler,
             drag_and_drop_mushra=config, blocking=True, debug=debug,
             parent=host)
+        _require_released(window, "MUSHRA screen")
         return window.get_results()
 
     return _run_screens(
@@ -397,7 +437,9 @@ def run_staircase(
     -----
     If a trial or ``after_trial`` raises, the window is closed (also a
     ``parent``), and the error is raised again. The completed trials are
-    then still in ``staircase.get_results()``.
+    then still in ``staircase.get_results()``. A window that is closed during
+    a trial, or is not open, raises :class:`WindowClosedError` in the same
+    way, and the trial that was not answered gives no row.
     """
     config = read_config(config)
 
@@ -405,6 +447,7 @@ def run_staircase(
         window = NAFC(
             screen=screen, stimuli_handler=stimuli_handler,
             n_afc_config=config, blocking=True, debug=debug, parent=host)
+        _require_released(window, "N-AFC trial")
         return bool(window.get_results()['correct_bool'].iloc[0])
 
     trial = run_trial or show_nafc

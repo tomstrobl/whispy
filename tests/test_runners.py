@@ -4,8 +4,12 @@ The run functions show blocking windows. Here a simulated participant
 answers each window the moment it starts to wait, through the same private
 handlers that the buttons call, so the loops run headless from start to end.
 """
+from types import SimpleNamespace
+
 import pandas as pd
 import pytest
+from PyQt6.QtCore import QTimer
+from PyQt6.QtWidgets import QMainWindow
 
 import whispy
 from whispy import runners
@@ -335,9 +339,13 @@ def block_messages(monkeypatch, mushra, host, ui):
     cfg, handler, screens = mushra
     cfg = {**cfg, "ui": {**cfg["ui"], **ui}}
     texts = []
-    monkeypatch.setattr(
-        runners, "InfoWindow",
-        lambda text, **kwargs: texts.append(text))
+
+    def info_window(text, **kwargs):
+        # stands in for an info screen that the participant continued
+        texts.append(text)
+        return SimpleNamespace(released=True)
+
+    monkeypatch.setattr(runners, "InfoWindow", info_window)
     whispy.run_mushra(screens, handler, cfg, parent=host, debug=True)
     first = next(s for s in screens if s["block_changed"])
     return texts, first
@@ -442,6 +450,133 @@ def test_staircase_error_closes_the_window_and_keeps_the_history(
     window = host if with_parent else opened_hosts[0]
     assert not window.isVisible()
     assert len(staircase.get_results()) == 2
+
+
+# ---------------------------------------------- a window that is closed
+@pytest.fixture
+def closing_participant(monkeypatch, pump):
+    """Answers the first ``answered`` windows, then clicks the close button."""
+    p = Participant(pump)
+    p.answered = 2
+    original = _BaseUIWindow.wait_until_closed
+
+    def wait(window):
+        if len(p.windows) < p.answered:
+            p.answer(window)
+            return window.released
+        p.windows.append(window)
+        # what the close button does with debug=True: a plain close
+        QTimer.singleShot(0, lambda: QMainWindow.close(window._host))
+        # a loop that the close did not end fails the test, it does not hang
+        QTimer.singleShot(5000, window.unblock)
+        return original(window)
+
+    monkeypatch.setattr(_BaseUIWindow, "wait_until_closed", wait)
+    return p
+
+
+@pytest.fixture
+def debug_host(pump):
+    h = ExperimentHost(debug=True)
+    pump()
+    yield h
+    if h.isVisible():
+        h.close()
+        pump()
+
+
+@pytest.fixture
+def closed_host(pump):
+    """A host that was closed before the run, as by the thank-you cell."""
+    h = ExperimentHost()
+    pump()
+    h.close()
+    pump()
+    return h
+
+
+@pytest.mark.parametrize("with_parent", [True, False])
+def test_a_window_closed_during_a_trial_stops_the_run(
+        abx, closing_participant, opened_hosts, debug_host, pump,
+        with_parent):
+    path, handler, screens = abx
+    saves = []
+    with pytest.raises(whispy.WindowClosedError) as info:
+        whispy.run_abx(screens, handler, path, debug=True,
+                       parent=debug_host if with_parent else None,
+                       after_trial=lambda r: saves.append(len(r)))
+    pump()
+    window = debug_host if with_parent else opened_hosts[0]
+    assert not window.isVisible()
+    assert len(closing_participant.shown(ABX)) == 3
+    partial = info.value.partial_results
+    assert len(partial) == 2 and partial["selected"].notna().all()
+    assert saves == [1, 2]
+
+
+def test_a_closed_parent_stops_the_run_before_the_first_trial(
+        abx, closed_host, pump):
+    path, handler, screens = abx
+    saves = []
+    with pytest.raises(whispy.WindowClosedError, match="new ExperimentHost"):
+        whispy.run_abx(screens, handler, path, parent=closed_host,
+                       after_trial=lambda r: saves.append(len(r)))
+    pump()
+    assert not closed_host.isVisible()
+    assert saves == []
+    assert handler.plays == []
+
+
+def test_a_closed_parent_stops_mushra_at_the_block_message(
+        mushra, closed_host, pump):
+    cfg, handler, screens = mushra
+    with pytest.raises(whispy.WindowClosedError, match="info screen"):
+        whispy.run_mushra(screens, handler, cfg, parent=closed_host)
+
+
+@pytest.mark.parametrize("with_parent", [True, False])
+def test_a_staircase_window_closed_during_a_trial_stops_the_run(
+        staircase_setup, closing_participant, opened_hosts, debug_host, pump,
+        with_parent):
+    path, handler = staircase_setup
+    staircase = whispy.Staircase.from_config(path)
+    saves = []
+    with pytest.raises(whispy.WindowClosedError):
+        whispy.run_staircase(staircase, handler, path, debug=True,
+                             parent=debug_host if with_parent else None,
+                             after_trial=lambda r: saves.append(len(r)))
+    pump()
+    window = debug_host if with_parent else opened_hosts[0]
+    assert not window.isVisible()
+    assert len(closing_participant.shown(NAFC)) == 3
+    assert list(staircase.get_results()["correct"]) == [True, True]
+    assert saves == [1, 2]
+
+
+def test_a_closed_parent_stops_the_staircase_before_the_first_trial(
+        staircase_setup, closed_host, pump):
+    path, handler = staircase_setup
+    staircase = whispy.Staircase.from_config(path)
+    with pytest.raises(whispy.WindowClosedError, match="N-AFC trial"):
+        whispy.run_staircase(staircase, handler, path, parent=closed_host)
+    assert len(staircase.get_results()) == 0
+    assert handler.plays == []
+
+
+def test_released_tells_a_submit_from_a_closed_window(abx_screen, configs,
+                                                       stub_handler_cls, pump):
+    handler = stub_handler_cls(["1", "2", "3"])
+    window = ABX(screen=abx_screen, stimuli_handler=handler,
+                 abx_config=str(configs / "abx.yml"), blocking=False,
+                 debug=True)
+    pump()
+    assert window.released is False
+    window.close()
+    pump()
+    assert window.wait_until_closed() is False   # not open: returns at once
+    assert window.released is False
+    window.unblock()
+    assert window.released is True
 
 
 # ------------------------------------------------------ simulated listener

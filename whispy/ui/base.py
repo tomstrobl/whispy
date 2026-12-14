@@ -344,6 +344,8 @@ class _BaseUIWindow(QMainWindow):
         self._host: QMainWindow = self if parent is None else parent._host
         self._active_child_loop: Optional[QEventLoop] = None
         self._wait_loop: Optional[QEventLoop] = None
+        # set by unblock(): Submit or Continue ended the wait, see `released`
+        self._released = False
         self._blocking = bool(blocking)
         self._debug = bool(debug)
         self._allow_close = bool(debug)
@@ -575,19 +577,39 @@ class _BaseUIWindow(QMainWindow):
         if self._host is self:
             self.setWindowFlag(Qt.WindowType.WindowCloseButtonHint, False)
 
-    def wait_until_closed(self) -> None:
-        """Block until the shared host window is closed or explicitly unblocked."""
+    @property
+    def released(self) -> bool:
+        """Whether Submit or Continue ended this window's wait.
+
+        ``True`` once :meth:`unblock` was called. ``False`` while the window
+        waits, and also after :meth:`wait_until_closed` returned because the
+        window was closed or was not open: then the participant answered
+        nothing, and a caller must not read the results as an answer.
+        """
+        return self._released
+
+    def wait_until_closed(self) -> bool:
+        """Block until the shared host window is closed or explicitly unblocked.
+
+        Returns
+        -------
+        bool
+            ``True`` if :meth:`unblock` ended the wait (see :attr:`released`),
+            ``False`` if the window was closed or was not open.
+        """
         if not self._host.isVisible():
-            return
+            return self._released
 
         if self._wait_loop is None:
             self._wait_loop = QEventLoop(self._host)
 
         self._host._active_child_loop = self._wait_loop
         self._wait_loop.exec()
+        return self._released
 
     def unblock(self) -> None:
-        """Quit the local blocking event loop if it is active."""
+        """Mark the wait as released and quit the local blocking event loop."""
+        self._released = True
         if self._wait_loop is not None and self._wait_loop.isRunning():
             self._wait_loop.quit()
 
