@@ -297,7 +297,14 @@ class Plotting:
         ax=None,
         save: bool = True,
     ) -> Optional[Path]:
-        """Plot a staircase trace with reversal markers and a threshold line."""
+        """Plot a staircase trace with reversal markers and a threshold line.
+
+        Numeric levels are plotted as they are. Descriptive (non-numeric)
+        level names are plotted at their ``level_index`` and the y ticks are
+        labelled with the names, so the levels keep their config order and a
+        ``threshold`` from :meth:`Staircase.threshold` (a mean level index for
+        named levels) lands on the right level.
+        """
         plot_df = self.read_results(results, kind="staircase")
         if "trial" not in plot_df.columns or "level" not in plot_df.columns:
             raise ValueError("results must contain 'trial' and 'level' columns")
@@ -306,14 +313,28 @@ class Plotting:
         if created_fig:
             _, ax = plt.subplots(figsize=(10, 6))
 
-        ax.plot(plot_df["trial"], plot_df["level"], label="Staircase")
+        y_col = "level"
+        tick_names = None
+        level_is_numeric = (pd.api.types.is_numeric_dtype(plot_df["level"])
+                            and not pd.api.types.is_bool_dtype(plot_df["level"]))
+        if not level_is_numeric and "level_index" in plot_df.columns:
+            y_col = "level_index"
+            names = (plot_df[["level_index", "level"]].dropna()
+                     .drop_duplicates("level_index")
+                     .sort_values("level_index"))
+            tick_names = dict(zip(names["level_index"], names["level"].astype(str)))
+
+        ax.plot(plot_df["trial"], plot_df[y_col], label="Staircase")
+        if tick_names is not None:
+            ax.set_yticks(list(tick_names))
+            ax.set_yticklabels(list(tick_names.values()))
 
         if "reversal" in plot_df.columns:
             reversal_mask = plot_df["reversal"].fillna(False).astype(bool)
             if reversal_mask.any():
                 ax.scatter(
                     plot_df.loc[reversal_mask, "trial"],
-                    plot_df.loc[reversal_mask, "level"],
+                    plot_df.loc[reversal_mask, y_col],
                     color="red",
                     zorder=3,
                     label="Reversal",
