@@ -8,17 +8,21 @@ experiment uses is defined):
   collects every problem instead of stopping at the first one.
   ``whispy.interfaces.SoundDevice`` loads its stimuli through it, so the
   handler and the pre-flight check can never disagree.
+- :func:`_check_osc_block` does the same for an ``OSCHandler:`` block (every
+  entry has a valid ``address``, ``args`` and ``stop_args`` are lists);
+  ``whispy.interfaces.OSCHandler`` builds its messages from its result.
 - :func:`check_stimuli` is the pre-flight check the notebooks run before a
   participant is seated. It prints a report and says whether the set is ready.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Iterable, List, Optional, Tuple
+from typing import Any, Dict, Iterable, List, Optional, Tuple
 
 import numpy as np
 import pyfar as pf
+from pythonosc.osc_message_builder import BuildError, OscMessageBuilder
 
 from .config import read_config
 
@@ -279,6 +283,105 @@ def _collect_stimulus_ids(cfg: Any) -> Tuple[List[Tuple[Any, str]],
     return found, empty
 
 
+@dataclass
+class _OSCBlock:
+    """An ``OSCHandler:`` block after checking it, ready to send from.
+
+    ``stimuli`` maps each valid stimulus id to its entry, with ``address``
+    a string and ``args`` a list. ``problems`` lists everything that is
+    wrong; an id with a problem is left out of ``stimuli``.
+    """
+
+    stimuli: Dict[Any, Dict[str, Any]] = field(default_factory=dict)
+    stop_address: Optional[str] = None
+    stop_args: List[Any] = field(default_factory=list)
+    problems: List[str] = field(default_factory=list)
+
+
+def _osc_address_problem(address: Any) -> Optional[str]:
+    """Why ``address`` is not a usable OSC address, or ``None``."""
+    if not isinstance(address, str) or not address.startswith("/"):
+        return (f"must be a text that starts with '/', like '/whispy/play', "
+                f"not {address!r}")
+    return None
+
+
+def _osc_args(value: Any) -> Tuple[List[Any], Optional[str]]:
+    """``value`` as a list of OSC arguments, and why it is not one, or None.
+
+    ``None`` (key missing or empty) is no argument. One value is one
+    argument: ``args: 1`` sends ``[1]`` and ``args: left`` sends
+    ``['left']``, never the characters of the text.
+    """
+    if value is None:
+        return [], None
+    args = list(value) if isinstance(value, (list, tuple)) else [value]
+    builder = OscMessageBuilder(address="/check")
+    try:
+        for arg in args:
+            builder.add_arg(arg)
+        builder.build()
+    except (ValueError, TypeError, BuildError):
+        return [], (f"must be a list of numbers, texts or true/false, "
+                    f"not {value!r}")
+    return args, None
+
+
+def _check_osc_block(osc: Any) -> _OSCBlock:
+    """Check an ``OSCHandler:`` block and collect every problem.
+
+    The one place that holds the OSC rules: ``OSCHandler`` sends from the
+    result and ``check_stimuli`` reports its problems, so the handler and
+    the pre-flight check can never disagree.
+
+    Rules: every entry under ``stimuli:`` is a mapping with an ``address``
+    that starts with ``/``; ``args`` and ``stop_args`` are a list of
+    values OSC can send, or one such value, which becomes a one-item list;
+    ``stop_address``, if set, follows the address rule. An empty
+    ``stimuli:`` is not a problem here (a caller decides).
+    """
+    block = _OSCBlock()
+    if not isinstance(osc, dict):
+        block.problems.append("`OSCHandler:` must be a block of keys")
+        return block
+
+    stop_address = osc.get("stop_address")
+    if stop_address is not None:
+        why = _osc_address_problem(stop_address)
+        if why:
+            block.problems.append(f"stop_address {why}")
+        else:
+            block.stop_address = stop_address
+    block.stop_args, why = _osc_args(osc.get("stop_args"))
+    if why:
+        block.problems.append(f"stop_args {why}")
+
+    stimuli = osc.get("stimuli", {})
+    if not isinstance(stimuli, dict):
+        block.problems.append(
+            "`stimuli:` must map each stimulus id to an entry with an "
+            f"`address:`, not {stimuli!r}")
+        return block
+
+    for stimulus_id, entry in stimuli.items():
+        if not isinstance(entry, dict) or "address" not in entry:
+            block.problems.append(
+                f"id {stimulus_id!r}: needs an `address:` entry")
+            continue
+        entry_problems = []
+        why = _osc_address_problem(entry["address"])
+        if why:
+            entry_problems.append(f"id {stimulus_id!r}: address {why}")
+        args, why = _osc_args(entry.get("args"))
+        if why:
+            entry_problems.append(f"id {stimulus_id!r}: args {why}")
+        if entry_problems:
+            block.problems.extend(entry_problems)
+        else:
+            block.stimuli[stimulus_id] = {**entry, "args": args}
+    return block
+
+
 def _is_defined(stimulus_id: Any, defined: Iterable[Any]) -> bool:
     """Whether a used id resolves to a defined stimulus.
 
@@ -304,7 +407,9 @@ def check_stimuli(
       before the end its header declares, does not clip
       (``max(abs(sample)) < 1``), and all files share one sampling rate.
     - ``output: osc``: every entry under ``OSCHandler.stimuli`` has an
-      ``address``. There are no files to check.
+      ``address`` that starts with ``/``, and ``args`` and ``stop_args`` are
+      values OSC can send (the rules ``OSCHandler`` loads with). There are
+      no files to check.
 
     In both cases every stimulus id the experiment uses must be defined for
     the selected backend. The used ids are read from the config's
@@ -392,16 +497,18 @@ def check_stimuli(
             problems.append("no stimuli are defined under OSCHandler.stimuli:")
         else:
             defined = list(osc_stimuli)
+            checked = _check_osc_block(osc)
+            problems.extend(checked.problems)
             print(f"Checking {len(osc_stimuli)} OSC stimuli "
                   "(output: osc, no files to check)\n")
-            for stimulus_id, spec in osc_stimuli.items():
+            for stimulus_id in osc_stimuli:
                 label = f"  {str(stimulus_id):>12}  "
-                if not isinstance(spec, dict) or "address" not in spec:
-                    problems.append(
-                        f"id {stimulus_id!r}: needs an `address:` entry")
-                    print(f"{label}NO ADDRESS")
+                entry = checked.stimuli.get(stimulus_id)
+                if entry is None:
+                    print(f"{label}INVALID")
                 else:
-                    print(f"{label}{spec['address']}")
+                    args = f"  args={entry['args']}" if entry["args"] else ""
+                    print(f"{label}{entry['address']}{args}")
 
     else:
         problems.append(

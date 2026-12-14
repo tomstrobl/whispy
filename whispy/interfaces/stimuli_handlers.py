@@ -4,7 +4,8 @@ from abc import ABC, abstractmethod
 from typing import Optional
 
 from whispy.utils import read_config
-from whispy.utils.stimuli_checks import _load_audio_stimuli
+from whispy.utils.stimuli_checks import (
+    _check_osc_block, _load_audio_stimuli)
 
 import sounddevice as sd
 
@@ -160,7 +161,10 @@ class OSCHandler(StimuliHandler):
     ------
     ValueError
         If ``stimuli`` is ``None``, if the config has no ``OSCHandler:``
-        block, or if a stimulus entry has no ``address``.
+        block, or if the block breaks a rule: a stimulus entry without an
+        ``address`` that starts with ``/``, or ``args`` or ``stop_args``
+        that OSC cannot send. One error lists every problem. One value
+        for ``args`` or ``stop_args`` is sent as a one-item list.
 
     Examples
     --------
@@ -191,23 +195,27 @@ class OSCHandler(StimuliHandler):
 
         cfg = read_config(stimuli)
 
-        if not isinstance(cfg, dict) or 'OSCHandler' not in cfg:
+        if not isinstance(cfg, dict) \
+                or not isinstance(cfg.get('OSCHandler'), dict):
             raise ValueError("Stimuli are not defined for OSCHandler")
 
         cfg = cfg["OSCHandler"]
 
         self._ip = str(ip if ip is not None else cfg.get("ip", "127.0.0.1"))
         self._port = int(port if port is not None else cfg.get("port", 9000))
-        self._stop_address = cfg.get("stop_address")
-        self._stop_args = list(cfg.get("stop_args", []))
 
         # per-stimulus OSC address (+ optional args), mirroring SoundDevice's
-        # per-stimulus `file:` mapping
-        self.stimuli = cfg.get("stimuli", {})
-        for stim_id, entry in self.stimuli.items():
-            if not isinstance(entry, dict) or "address" not in entry:
-                raise ValueError(
-                    f"OSCHandler stimulus {stim_id!r} needs an `address:`")
+        # per-stimulus `file:` mapping. The rules live once, in
+        # `_check_osc_block`, which `check_stimuli` runs too; `args` and
+        # `stop_args` come back as lists (one value becomes a one-item list).
+        block = _check_osc_block(cfg)
+        if block.problems:
+            raise ValueError(
+                "The OSCHandler: block is not valid:\n"
+                + "\n".join(f"  - {problem}" for problem in block.problems))
+        self._stop_address = block.stop_address
+        self._stop_args = block.stop_args
+        self.stimuli = block.stimuli
 
         self._client = SimpleUDPClient(self._ip, self._port)
 

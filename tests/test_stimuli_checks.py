@@ -379,6 +379,42 @@ def test_osc_check_fails_without_stimuli(osc_cfg):
     assert check_stimuli(osc_cfg) is False
 
 
+@pytest.mark.parametrize("address", [1, None, "", "play"])
+def test_osc_check_fails_for_an_address_that_is_not_an_osc_path(
+        osc_cfg, address, capsys):
+    osc_cfg["OSCHandler"]["stimuli"]["b"]["address"] = address
+    with pytest.raises(ValueError, match="'b': address must"):
+        check_stimuli(osc_cfg, strict=True)
+    assert "INVALID" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("key, value", [
+    ("args", {"channel": 1}), ("args", [[1], {"x": 1}])])
+def test_osc_check_fails_for_args_osc_cannot_send(osc_cfg, key, value):
+    osc_cfg["OSCHandler"]["stimuli"]["a"][key] = value
+    with pytest.raises(ValueError, match="'a': args must be a list"):
+        check_stimuli(osc_cfg, strict=True)
+
+
+def test_osc_check_fails_for_a_bad_stop_address_or_stop_args(osc_cfg):
+    osc_cfg["OSCHandler"]["stop_address"] = 7
+    osc_cfg["OSCHandler"]["stop_args"] = {"x": 1}
+    with pytest.raises(ValueError) as error:
+        check_stimuli(osc_cfg, strict=True)
+    assert "stop_address must" in str(error.value)
+    assert "stop_args must" in str(error.value)
+
+
+@pytest.mark.parametrize("args", [1, "left", None, [1, "left"]])
+def test_osc_check_accepts_one_value_or_a_list_for_args(osc_cfg, args,
+                                                        capsys):
+    osc_cfg["OSCHandler"]["stimuli"]["a"]["args"] = args
+    osc_cfg["OSCHandler"]["stop_args"] = 0
+    assert check_stimuli(osc_cfg, strict=True) is True
+    if args == "left":  # shown as one argument, not split into characters
+        assert "args=['left']" in capsys.readouterr().out
+
+
 # ------------------------------------------------- the shipped demo configs
 DEMOS = [
     ("abx.yml", "abx"),

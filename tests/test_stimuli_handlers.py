@@ -209,3 +209,65 @@ def test_a_stimulus_without_an_address_fails_at_load_time(config, entry):
     config["OSCHandler"]["stimuli"]["broken"] = entry
     with pytest.raises(ValueError, match="'broken'.*address"):
         OSCHandler(config)
+
+
+@pytest.mark.parametrize("args, expected", [
+    (1, [1]),
+    (2.5, [2.5]),
+    ("left", ["left"]),  # one text is one argument, never its characters
+    (True, [True]),
+    (None, []),
+])
+def test_one_value_for_args_is_sent_as_one_argument(config, args, expected):
+    config["OSCHandler"]["stimuli"]["a"]["args"] = args
+    handler = OSCHandler(config)
+    handler.play("a")
+    assert sent(handler) == [("/play", expected)]
+
+
+@pytest.mark.parametrize("stop_args, expected", [(0, [0]), ("off", ["off"])])
+def test_one_value_for_stop_args_is_sent_as_one_argument(config, stop_args,
+                                                         expected):
+    config["OSCHandler"]["stop_args"] = stop_args
+    handler = OSCHandler(config)
+    handler.stop()
+    assert sent(handler) == [("/stop", expected)]
+
+
+@pytest.mark.parametrize("address", [1, None, "", "play"])
+def test_an_address_that_is_not_an_osc_path_fails_at_load_time(config,
+                                                               address):
+    config["OSCHandler"]["stimuli"]["a"]["address"] = address
+    with pytest.raises(ValueError, match="'a': address must .* start"):
+        OSCHandler(config)
+
+
+def test_args_osc_cannot_send_fail_at_load_time(config):
+    config["OSCHandler"]["stimuli"]["a"]["args"] = {"channel": 1}
+    with pytest.raises(ValueError, match="'a': args must be a list"):
+        OSCHandler(config)
+
+
+def test_a_bad_stop_address_fails_at_load_time(config):
+    config["OSCHandler"]["stop_address"] = "stop"
+    with pytest.raises(ValueError, match="stop_address must"):
+        OSCHandler(config)
+
+
+def test_one_error_lists_every_problem_of_the_block(config):
+    config["OSCHandler"]["stop_args"] = {"x": 1}
+    config["OSCHandler"]["stimuli"]["a"]["address"] = 1
+    config["OSCHandler"]["stimuli"]["b"]["args"] = [{"x": 1}]
+    with pytest.raises(ValueError) as error:
+        OSCHandler(config)
+    message = str(error.value)
+    assert "stop_args" in message
+    assert "'a': address" in message
+    assert "'b': args" in message
+
+
+@pytest.mark.parametrize("block", [None, "osc", {"stimuli": None},
+                                   {"stimuli": ["/play"]}])
+def test_a_malformed_block_fails_with_a_value_error(block):
+    with pytest.raises(ValueError, match="OSCHandler"):
+        OSCHandler({"OSCHandler": block})
