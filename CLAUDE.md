@@ -16,7 +16,7 @@ The rule that follows from this: **a new behaviour is a new config key with a sa
 - `origin` is this fork (`tomstrobl/whispy`); `upstream` is `f-brinkmann/whispy`, where releases happen.
 - **Nothing agent-related may reach upstream**: not `CLAUDE.md`, not `.claude/`, not `.claude/` lines in `.gitignore`, and no commit message that mentions them.
   Never open an upstream pull request from `main`. Cut a branch from `upstream/main`, bring the work over without those paths as one squashed commit, and check `git log upstream/main..HEAD --name-only` before pushing.
-- Version history is `HISTORY.rst` (0.2.0 is unreleased; `pyproject.toml` still says 0.1.0).
+- Version history is `HISTORY.rst` (0.2.0 is unreleased; `pyproject.toml` still says 0.1.0). Never edit it: the author writes it by hand.
 
 ## Commands
 
@@ -180,7 +180,7 @@ MUSHRA and ScaleTest accumulate: pass the running DataFrame back in.
 - Private helpers and widgets are `_named`; public entry points are exported from `whispy/__init__.py`, `whispy/ui/__init__.py`, `whispy/interfaces/__init__.py` and `whispy/utils/__init__.py`. Keep those lists complete.
 - NumPy-style docstrings on public classes and functions, `from __future__ import annotations`, type hints, font family `"Helvetica"`.
 - Extend what exists (a `StimuliHandler` subclass, a question widget type in `questionnaire.py`, a config key) before adding a new code path. A new test UI follows `NAFC`: `_resolve_config()`, `_build_ui()`, the key filter, `unblock()` and `closeEvent` overrides, `get_results()`.
-- When behaviour changes, update what describes it: the config comments, `docs/USER_MANUAL.md`, `README.md`, `HISTORY.rst`, and the architecture diagram, which exists twice (`README.md` and `docs/architecture.mmd`) and must stay identical.
+- When behaviour changes, update what describes it: the config comments, `docs/USER_MANUAL.md`, `README.md`, and the architecture diagram, which exists twice (`README.md` and `docs/architecture.mmd`) and must stay identical.
 
 <!-- agent-workflow:start -->
 ## Agent workflow
