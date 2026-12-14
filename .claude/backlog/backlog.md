@@ -390,7 +390,7 @@ Numbers are never reused. Closed items are struck through; long ones move to `cl
      `random_seed = int(time.time())` changed to `random_seed = 0`: 548 passed.
      Fix direction: a test that a 2-condition section comes out in both orders over some seeds, and a test that two unseeded schedules with `time.time` patched to two values differ.
      Repro: apply either edit in a clean worktree, then `conda run -n whispy python -m pytest -q`.
-   - **C9. Three documented defaults can change and the suite passes: the ABX shuffle, the ABX seed, and the 3 intervals of `staircase_screen`.** [reproduced; re-run]
+   - ~~**C9. Three documented defaults can change and the suite passes: the ABX shuffle, the ABX seed, and the 3 intervals of `staircase_screen`.**~~ **DONE** (branch `night/screen-defaults-tests`, 2026-12-14: `tests/test_screen_defaults.py` kills `tests_mutate.py 21 22` and `tests_mutate_2.py 11`)
      Where: `whispy/screens.py:172` (`shuffle_trials` default), `:166` (`seed` default), `:315` (`n_choices` default 3 changed to 2, which moves the chance level from 1/3 to 1/2).
      Fix direction: tests with configs that leave the keys out.
      Repro: `tests_mutate.py 21 22` and `tests_mutate_2.py 11`.
