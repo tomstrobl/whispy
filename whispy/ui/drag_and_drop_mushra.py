@@ -379,7 +379,7 @@ class DragAndDropMUSHRA(_BaseUIWindow):
             self,
             results: Optional[pandas.DataFrame] = None
             ) -> pandas.DataFrame:
-        """Return the ratings in long form (one row per test stimulus).
+        """Return the ratings in long form (one row per test stimulus tile).
 
         Each row combines the screen metadata (all ``screen`` keys except
         ``progress``) with a ``test`` (stimulus id) and a ``rating`` column;
@@ -387,13 +387,11 @@ class DragAndDropMUSHRA(_BaseUIWindow):
         value scale. Pass the running DataFrame back in to accumulate results
         across screens.
         """
-        # ratings coded by the names of the GUI buttons/tiles
+        # ratings coded by the names of the GUI tiles: tile "1" shows
+        # screen["test"][0], tile "2" screen["test"][1], ... Read them by tile
+        # and not by stimulus id, so a stimulus that is twice on one screen
+        # keeps one rating per tile.
         ratings_raw = self.drag_area.view.get_values()
-        # decode to stimulus names
-        ratings = {}
-        for tile_name, rating in ratings_raw.items():
-            ratings[self._get_stimulus_name(tile_name)] = rating
-
 
         # screen metadata without the `progress` entry (UI-only info injected
         # by the scheduler; it would otherwise end up as a results column)
@@ -404,11 +402,11 @@ class DragAndDropMUSHRA(_BaseUIWindow):
             results = pandas.DataFrame(
                 columns=list(screen_meta.keys()) + ['rating'] + ['rt'])
 
-        # fill data frame in long format (one row per test condition)
-        for t in self.screen["test"]:
+        # fill data frame in long format (one row per test tile)
+        for index, t in enumerate(self.screen["test"]):
             row = dict(screen_meta)
             row["test"] = t
-            row["rating"] = ratings[t]
+            row["rating"] = ratings_raw[str(index + 1)]
             row["rt"] = self._rt
             results.loc[len(results)] = row
 

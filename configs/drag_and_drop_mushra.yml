@@ -111,7 +111,9 @@ attributes:
 #   section_name : label saved into the results
 #   attribute    : must match a key under `attributes:` above
 #   reference    : the reference stimulus id (must be defined under SoundDevice:)
-#   test         : the stimulus ids to rate against the reference
+#   test         : the stimulus ids to rate against the reference (an id may
+#                  be listed twice, e.g. for a consistency check: each tile
+#                  gets its own results row)
 experiment:
   - block:
       - block_name: Block 1
