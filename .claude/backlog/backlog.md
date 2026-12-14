@@ -74,7 +74,7 @@ Numbers are never reused. Closed items are struck through; long ones move to `cl
      `CLAUDE.md` says that with autoplay `rt` "starts when the run-through ends".
      Fix direction: `run_staircase` hands the window's `rt` to the staircase (an optional `rt` argument of `update()`, the own timer stays the fallback for a custom `run_trial`), and `_cancel_autoplay` gets one documented zero point for an interrupted run-through; `rt` without autoplay must not move.
      Repro: `staircase_checks.py rt` (about 10 s) and `ui_trials_checks.py autoplayrt`.
-   - **A3. A numeric question stores a number that is not the number the participant typed and sees: on a German system `1.000` is stored as 1.0.** [reproduced; re-run, locale `de_DE`]
+   - ~~**A3. A numeric question stores a number that is not the number the participant typed and sees: on a German system `1.000` is stored as 1.0.**~~ **DONE** (branch `night/questionnaire-numeric-locale`, 2026-12-14) [reproduced; re-run, locale `de_DE`]
      Where: `whispy/ui/questionnaire.py:469-470` (`QDoubleValidator`, which follows the system locale) and `:476-477` (`_parse_numeric`: `replace(",", ".")` and `float()`).
      4 of 6 typed inputs go wrong: `1.000` gives 1.0 (expected 1000.0); `1.5` is stored but the validator calls it not acceptable; `12.345,6` is acceptable but counts as not answered, so a required question cannot be passed; `12,345.6` shows as `12,3456` and is stored as 12.3456.
      On an English locale the mirror case (`1,000` gives 1.0) is read only.
