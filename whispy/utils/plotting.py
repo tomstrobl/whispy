@@ -453,6 +453,23 @@ class Plotting:
             "abx_correctness_rt_over_trials", ax, results_dir, plot_name, save)
 
     # --------------------------------------------------------- MUSHRA plots
+    @staticmethod
+    def _mushra_rt_per_screen(plot_df: pd.DataFrame) -> pd.DataFrame:
+        """Reduce long-form MUSHRA results to one row per screen.
+
+        ``DragAndDropMUSHRA.get_results`` writes one row per test stimulus,
+        and every row of a screen carries that screen's one ``rt``. RT
+        statistics must count each screen once, so keep the first row of
+        each (``block``, ``section``, ``trial_id``) group, in order. Without
+        any of these columns the screens cannot be told apart and the rows
+        are returned unchanged.
+        """
+        keys = [col for col in ("block", "section", "trial_id")
+                if col in plot_df.columns]
+        if not keys:
+            return plot_df
+        return plot_df.drop_duplicates(subset=keys, keep="first")
+
     def plot_mushra_rt_boxplot(
         self,
         results: Union[str, Path, pd.DataFrame],
@@ -462,10 +479,11 @@ class Plotting:
         plot_name: Optional[str] = None,
         save: bool = True,
     ) -> Optional[Path]:
-        """Boxplot MUSHRA reaction times by block."""
+        """Boxplot MUSHRA reaction times by block, one value per screen."""
         plot_df = self.read_results(results, kind="mushra")
         if "rt" not in plot_df.columns:
             raise ValueError("results must contain an 'rt' column")
+        plot_df = self._mushra_rt_per_screen(plot_df)
 
         created_fig = ax is None
         if created_fig:
@@ -513,10 +531,14 @@ class Plotting:
         plot_name: Optional[str] = None,
         save: bool = True,
     ) -> Optional[Path]:
-        """Plot rolling MUSHRA reaction times over the trial order."""
+        """Plot rolling MUSHRA reaction times over the screens, in order.
+
+        The rolling window counts screens, not result rows.
+        """
         plot_df = self.read_results(results, kind="mushra")
         if "rt" not in plot_df.columns:
             raise ValueError("results must contain an 'rt' column")
+        plot_df = self._mushra_rt_per_screen(plot_df)
 
         created_fig = ax is None
         if created_fig:

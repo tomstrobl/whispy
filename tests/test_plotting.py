@@ -141,6 +141,51 @@ def test_mushra_summary_scales_height_with_attributes(plotting, mushra_results,
     assert fig_two.get_size_inches()[1] >= 8  # two attributes → taller figure
 
 
+# ------------------------------------------- MUSHRA RT: one value per screen
+def _mushra_long_form(screen_rts, stimuli=("2", "10", "01", "anchor")):
+    """Long-form MUSHRA rows as get_results() writes them: one row per test
+    stimulus, every row of a screen carrying that screen's one ``rt``."""
+    rows = []
+    for trial_id, rt in enumerate(screen_rts, start=1):
+        for stimulus in stimuli:
+            rows.append({
+                "block": 1, "section": trial_id, "trial_id": trial_id,
+                "attribute": "quality", "reference": "ref",
+                "test": stimulus, "rating": 0.5, "rt": rt,
+            })
+    return pd.DataFrame(rows)
+
+
+def test_mushra_rt_over_trials_has_one_point_per_screen(plotting):
+    _, ax = mpl_plt.subplots()
+    plotting.plot_mushra_rt_over_trials(
+        _mushra_long_form([10.0, 20.0, 30.0]), window=2, ax=ax, save=False)
+    line = ax.lines[0]
+    assert list(line.get_xdata()) == [1, 2, 3]
+    assert list(line.get_ydata()) == [10.0, 15.0, 25.0]
+
+
+def test_mushra_rt_boxplot_counts_each_screen_once(plotting):
+    # The last screen has one stimulus, the others four: counted per row,
+    # the median would be 20.0; counted per screen it is 25.0.
+    results = pd.concat([
+        _mushra_long_form([10.0, 20.0, 30.0]),
+        _mushra_long_form([100.0], stimuli=("2",)).assign(
+            section=4, trial_id=4),
+    ], ignore_index=True)
+    _, ax = mpl_plt.subplots()
+    plotting.plot_mushra_rt_boxplot(results, ax=ax, save=False)
+    # Per screen the box spans 17.5 to 47.5 (quartiles of 10, 20, 30, 100);
+    # the median is the one horizontal line strictly inside it.
+    (box,) = ax.patches
+    box_y = box.get_path().vertices[:, 1]
+    assert (box_y.min(), box_y.max()) == (17.5, 47.5)
+    medians = [line.get_ydata()[0] for line in ax.lines
+               if len(set(line.get_ydata())) == 1
+               and box_y.min() < line.get_ydata()[0] < box_y.max()]
+    assert medians == [25.0]
+
+
 # --------------------------------------------------- save/compose contract
 def test_save_false_writes_nothing(plotting, abx_results, tmp_path):
     path = plotting.plot_abx_rt_boxplot(abx_results, results_dir=tmp_path,
