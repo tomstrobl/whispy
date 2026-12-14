@@ -58,7 +58,7 @@ class SoundDevice(StimuliHandler):
         ValueError
             If ``stimuli`` or ``base_dir`` is ``None``, if the config has no
             ``SoundDevice:`` block, or if the stimuli cannot be used: a file
-            is missing or unreadable, clips (maximum absolute value of 1 or
+            is missing, unreadable or has no samples, clips (maximum absolute value of 1 or
             more) or does not share the sampling rate of the others. The
             message lists every problem found.
         """
@@ -83,8 +83,8 @@ class SoundDevice(StimuliHandler):
                 "SoundDevice needs base_dir: the folder holding the WAVs "
                 "referenced under `SoundDevice:`.")
 
-        # load and check the audio files. The rules (every file exists, no
-        # clipping, one sampling rate) are shared with
+        # load and check the audio files. The rules (every file exists and
+        # holds samples, no clipping, one sampling rate) are shared with
         # `whispy.utils.check_stimuli`; every problem is reported at once.
         entries, problems = _load_audio_stimuli(self.stimuli, base_dir)
         if problems:

@@ -233,6 +233,7 @@ choose descriptive names.
 with a clear error that lists every violation):
 
 - **WAV format.**
+- **Not empty** - every file must hold at least one sample.
 - **No clipping** - every sample must stay below full scale
   (|amplitude| < 1). Normalize with some headroom, e.g. to a peak of ~0.7.
 - **One sampling rate for all files** - you can't mix 44.1 kHz and 48 kHz in
@@ -343,7 +344,7 @@ always close it by running `host.close()` in a new cell.
 
 **`ValueError` when the notebook loads the stimuli.**
 Read the message - it tells you exactly which rule from section 8 was broken
-(clipping file, mixed sampling rates, missing file, or an id used in the
+(clipping file, mixed sampling rates, missing or empty file, or an id used in the
 trial plan that isn't defined under `SoundDevice:`). The report printed
 above the error by the pre-flight check lists every file and every problem.
 

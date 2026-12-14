@@ -1,7 +1,8 @@
 """Load-time checks of a stimulus set.
 
-One place holds the rules a stimulus set must meet (every file exists, no
-clipping, one sampling rate, every id an experiment uses is defined):
+One place holds the rules a stimulus set must meet (every file exists and
+holds samples, no clipping, one sampling rate, every id an experiment uses is
+defined):
 
 - :func:`_load_audio_stimuli` reads the WAVs of a ``SoundDevice:`` block and
   collects every problem instead of stopping at the first one.
@@ -32,6 +33,7 @@ class _AudioStimulus:
     sampling_rate: Optional[float] = None
     peak: Optional[float] = None
     missing: bool = False
+    empty: bool = False
 
     @property
     def clips(self) -> bool:
@@ -54,11 +56,11 @@ def _load_audio_stimuli(
     -------
     entries : list of _AudioStimulus
         One entry per stimulus id, in config order. ``signal`` is ``None``
-        for a file that could not be loaded.
+        for a file that could not be loaded or holds no samples.
     problems : list of str
         One readable line per problem: a malformed entry, a missing or
-        unreadable file, a clipping file (``max(abs(sample)) >= 1``), and
-        mixed sampling rates. Empty if the set is fine.
+        unreadable file, a file without samples, a clipping file
+        (``max(abs(sample)) >= 1``), and mixed sampling rates. Empty if the set is fine.
     """
     entries: List[_AudioStimulus] = []
     problems: List[str] = []
@@ -87,6 +89,13 @@ def _load_audio_stimuli(
         except Exception as error:  # an unreadable file is a problem to report
             problems.append(
                 f"id {stimulus_id!r}: could not read {path} ({error})")
+            continue
+
+        if signal.time.size == 0:
+            # nothing to play and no peak to compute: report it, go on
+            entry.empty = True
+            problems.append(
+                f"id {stimulus_id!r}: {entry.file} has no samples")
             continue
 
         entry.signal = signal
@@ -192,7 +201,7 @@ def check_stimuli(
     ``output:`` key like ``whispy.interfaces.build_stimuli_handler``:
 
     - ``output: sounddevice`` (default): every file under ``SoundDevice:``
-      exists in ``stimuli_dir``, can be read, does not clip
+      exists in ``stimuli_dir``, can be read, holds samples, does not clip
       (``max(abs(sample)) < 1``), and all files share one sampling rate.
     - ``output: osc``: every entry under ``OSCHandler.stimuli`` has an
       ``address``. There are no files to check.
@@ -260,6 +269,8 @@ def check_stimuli(
                 label = f"  {str(entry.stimulus_id):>12}  "
                 if entry.missing:
                     print(f"{label}MISSING   {entry.file}")
+                elif entry.empty:
+                    print(f"{label}EMPTY   {entry.file}")
                 elif entry.signal is None:
                     print(f"{label}UNREADABLE   {entry.file or ''}")
                 else:

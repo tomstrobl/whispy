@@ -8,6 +8,7 @@ import copy
 import numpy as np
 import pyfar as pf
 import pytest
+import soundfile as sf
 
 from whispy.interfaces import SoundDevice
 from whispy.utils import check_stimuli, read_config
@@ -88,6 +89,23 @@ def test_unreadable_file_is_a_problem(good_set):
     (folder / "b.wav").write_text("this is not audio")
     _, problems = _load_audio_stimuli(cfg["SoundDevice"], folder)
     assert len(problems) == 1 and "could not read" in problems[0]
+
+
+def write_empty_wav(folder, name, sampling_rate=44100):
+    """Write a valid WAV header with zero frames."""
+    sf.write(folder / name, np.zeros(0), sampling_rate)
+
+
+def test_file_without_samples_is_a_problem(good_set):
+    cfg, folder = good_set
+    write_empty_wav(folder, "b.wav")
+    write_empty_wav(folder, "c.wav", sampling_rate=48000)
+    cfg["SoundDevice"]["c"] = {"file": "c.wav"}
+    entries, problems = _load_audio_stimuli(cfg["SoundDevice"], folder)
+    assert entries[1].empty and entries[1].signal is None
+    assert entries[2].empty and entries[2].sampling_rate is None
+    assert problems == ["id 'b': b.wav has no samples",
+                        "id 'c': c.wav has no samples"]
 
 
 def test_entry_without_file_is_a_problem(good_set):
@@ -313,6 +331,28 @@ def test_sounddevice_raises_once_with_every_problem(good_set):
     assert "clips" in message
     assert "mixed sampling rates" in message
     assert "file not found" in message
+
+
+def test_check_reports_a_file_without_samples(good_set, capsys):
+    cfg, folder = good_set
+    write_empty_wav(folder, "b.wav")
+    assert check_stimuli(cfg, folder) is False
+    out = capsys.readouterr().out
+    assert "EMPTY   b.wav" in out
+    assert "id 'b': b.wav has no samples" in out
+    with pytest.raises(ValueError, match="b.wav has no samples"):
+        check_stimuli(cfg, folder, strict=True)
+
+
+def test_sounddevice_names_a_file_without_samples(good_set):
+    cfg, folder = good_set
+    write_empty_wav(folder, "b.wav")
+    write_wav(folder, "a.wav", peak=1.0)
+    with pytest.raises(ValueError) as error:
+        SoundDevice(stimuli=cfg, base_dir=folder)
+    message = str(error.value)
+    assert "id 'b': b.wav has no samples" in message
+    assert "clips" in message  # the other files are still checked
 
 
 def test_sounddevice_and_check_agree(good_set):
