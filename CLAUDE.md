@@ -23,7 +23,7 @@ The rule that follows from this: **a new behaviour is a new config key with a sa
 Use the `whispy` conda environment (Python 3.13, built with `pip install -e .`). The base Anaconda Python cannot load PyQt6 on this machine.
 
 ```bash
-conda run -n whispy python -m pytest -q        # 223 tests, about 5 s, no display or sound device needed
+conda run -n whispy python -m pytest -q        # 353 tests, about 5 s, no display or sound device needed
 conda run -n whispy python -m pytest tests/test_staircase.py -q
 conda run -n whispy python -m pip install -e . # after changing dependencies in pyproject.toml
 ```
@@ -152,6 +152,8 @@ MUSHRA and ScaleTest accumulate: pass the running DataFrame back in.
 - `tests/conftest.py` sets `QT_QPA_PLATFORM=offscreen` before Qt is imported and provides `StubHandler` (records `play` and `stop`), `pump()` (processes pending Qt events), `configs`, and minimal `abx_screen` and `nafc_screen` dicts.
 - UI tests construct with `blocking=False`, drive the private handlers (`_on_play_clicked`, `_on_submit_clicked`, ...), call `pump()`, then assert. They use the real files in `configs/`, so a config change can break a test.
 - Run-loop tests (`tests/test_runners.py`) replace `_BaseUIWindow.wait_until_closed` with a simulated participant that answers each blocking window through the private handlers, so the real loops run headless from start to end.
+- Key tests (`tests/test_keyboard.py`) send `QKeyEvent`s with `QApplication.sendEvent`, so the real application-level filters run. The newest live trial owns the keys: a second window built only for comparison must call `_remove_key_handling()` first.
+- OSC tests (`tests/test_stimuli_handlers.py`) replace `SimpleUDPClient` with a recording client; nothing is sent.
 - Plot tests force the `Agg` backend and write to `tmp_path`.
 - A new UI behaviour gets a headless test; a new `plot_*` gets a smoke test; a new summary gets value tests in `tests/test_summaries.py`.
 
