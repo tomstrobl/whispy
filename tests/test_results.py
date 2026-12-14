@@ -28,6 +28,38 @@ def test_save_results_fallback_number_iterates(tmp_path, df):
     assert second.name.startswith("abx_0002_")
 
 
+def test_digit_participant_id_does_not_move_fallback_number(tmp_path, df):
+    # Four one-digit pid_* answers give an id such as "0412"; its file looks
+    # like a fallback file, but the next participant without an id is 0001.
+    save_results(df, "abx", results_dir=tmp_path, participant_id="0412")
+    path = save_results(df, "abx", results_dir=tmp_path)
+    assert path.name.startswith("abx_0001_")
+
+
+def test_participant_id_9999_does_not_break_later_saves(tmp_path, df):
+    save_results(df, "abx", results_dir=tmp_path, participant_id="9999")
+    path = save_results(df, "abx", results_dir=tmp_path)
+    assert path.name.startswith("abx_0001_")
+    saver = ResultsAutosaver("abx", results_dir=tmp_path)
+    assert saver.path.name.startswith("abx_0002_")
+
+
+def test_other_experiment_with_longer_name_is_not_counted(tmp_path, df):
+    save_results(df, "abx_2", results_dir=tmp_path)
+    save_results(df, "abx_2", results_dir=tmp_path)
+    path = save_results(df, "abx", results_dir=tmp_path)
+    assert path.name.startswith("abx_0001_")
+
+
+def test_fallback_number_counts_suffixed_files(tmp_path, df):
+    # A same-second clash gets a "_2" suffix; that file still holds 0001.
+    (tmp_path / "abx_0001_20261214_120000.csv").touch()
+    (tmp_path / "abx_0001_20261214_120000_2.csv").touch()
+    (tmp_path / "abx_0002_20261214_120001_2.csv").touch()
+    path = save_results(df, "abx", results_dir=tmp_path)
+    assert path.name.startswith("abx_0003_")
+
+
 def test_save_results_sanitizes_participant_id(tmp_path, df):
     path = save_results(df, "abx", results_dir=tmp_path, participant_id="a/b c")
     assert "/" not in path.name.replace(str(tmp_path), "")

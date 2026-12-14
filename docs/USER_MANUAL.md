@@ -292,7 +292,8 @@ Every experiment writes a CSV file into **`examples/results/`**. Files are
 and every filename carries a timestamp:
 
 - with a participant ID: `abx_HPo1_20260707-143000.csv`
-- without one (building blocks run standalone): `abx_0001_20260707-143000.csv`
+- without one (building blocks run standalone): `abx_0001_20260707-143000.csv`,
+  with the lowest number not yet used for that experiment in the folder
 
 In the **full-experiment notebooks** the test's CSV is written
 **incrementally**: the run cell rewrites the file after every completed

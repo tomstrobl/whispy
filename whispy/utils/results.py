@@ -3,8 +3,8 @@
 Result CSVs always carry a timestamp and, when available, a participant id:
 
 - ``{name}_{participant}_{timestamp}.csv`` when a participant id is given.
-- ``{name}_{NNN}_{timestamp}.csv`` (iterating fallback number, 4 digits)
-  otherwise.
+- ``{name}_{NNNN}_{timestamp}.csv`` otherwise, with the smallest 4-digit
+  fallback number not yet used for ``name`` (see :func:`_next_number`).
 
 The consent questionnaire builds an anonymous id from its ``pid_1..pid_4``
 answers via :func:`participant_id_from_consent`. When several experiment blocks
@@ -74,24 +74,27 @@ def _id_part(value: object) -> Optional[str]:
 
 
 def _next_number(results_dir: Path, name: str) -> str:
-    """Smallest free index for the ``{name}_{NNN}_...`` fallback, as 4 digits.
+    """Smallest free index for the ``{name}_{NNNN}_...`` fallback, as 4 digits.
 
-    Zero-padded to a maximum of 4 digits (``0001``..``9999``); going past 9999
-    raises (a participant id should be used long before that). Matches both
-    ``{name}_{NNN}.csv`` and ``{name}_{NNN}_{timestamp}.csv`` (the leading
-    numeric group is the index). The index group is capped at 4 digits so
-    legacy timestamp-only files like ``{name}_20260622_173240.csv`` are not
-    mistaken for an index; participant-id files like ``{name}_HPo1_...`` are
-    ignored because that group is not all digits.
+    Only ``{name}_{NNNN}_{YYYYMMDD}_{HHMMSS}.csv``, with an optional ``_{n}``
+    clash suffix from :func:`_unique_path`, counts as a fallback file. So
+    another experiment whose name extends this one (``{name}_2_0001_...``)
+    is not counted.
+
+    The index is the smallest number not yet taken, not the highest plus
+    one: a participant id made of 4 digits (``0412``, from four one-digit
+    ``pid_*`` answers) gives a file of the same shape, and it must not move
+    the numbers of the participants without an id, nor (as ``9999``) use up
+    the range. Raises only when all of ``0001``..``9999`` are taken.
     """
-    pattern = re.compile(rf"^{re.escape(name)}_(\d{{1,4}})(?:_\d+)*\.csv$")
-    used = [int(m.group(1)) for f in results_dir.glob(f"{name}_*.csv")
-            if (m := pattern.match(f.name))]
-    nxt = (max(used) + 1) if used else 1
-    # Zero-padded to 4 digits, capped at 4 digits (0001..9999).
-    if nxt > 9999:
+    pattern = re.compile(
+        rf"^{re.escape(name)}_(\d{{4}})_\d{{8}}_\d{{6}}(?:_\d+)?\.csv$")
+    used = {int(m.group(1)) for f in results_dir.glob(f"{name}_*.csv")
+            if (m := pattern.match(f.name))}
+    nxt = next((n for n in range(1, 10000) if n not in used), None)
+    if nxt is None:
         raise ValueError(
-            f"fallback index for '{name}' exceeded 4 digits (>9999); "
+            f"every fallback index for '{name}' (0001..9999) is taken; "
             "use a participant id or clear old result files")
     return f"{nxt:04d}"
 
@@ -116,8 +119,8 @@ def _resolve_results_path(
     The file name always carries a ``{timestamp}``:
 
     - With a ``participant_id``: ``{name}_{participant}_{timestamp}.csv``.
-    - Without one: an iterating fallback number, ``{name}_{NNN}_{timestamp}.csv``
-      (``0001``, ``0002``, ...; 4 digits).
+    - Without one: a fallback number, ``{name}_{NNNN}_{timestamp}.csv``
+      (``0001``, ``0002``, ...; the smallest one not yet used).
 
     Existing files are never overwritten (a numeric suffix is appended).
     """
