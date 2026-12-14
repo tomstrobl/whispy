@@ -698,14 +698,30 @@ def _parse_depends_on(value: Any) -> Optional[dict[str, Any]]:
 
 
 def _dependency_satisfied(answer: Any, expected_values: list[str]) -> bool:
-    """Whether ``answer`` matches one of ``expected_values`` (case-insensitive)."""
+    """Whether ``answer`` matches one of ``expected_values``.
+
+    A numeric answer (from a ``numeric`` question) is compared by value, so the
+    stored ``2.0`` matches ``value: 2``. Every other answer is compared as text,
+    case-insensitively.
+    """
     if not expected_values:
         return _has_value(answer)
+
+    if isinstance(answer, (int, float)) and not isinstance(answer, bool):
+        return any(_as_number(value) == answer for value in expected_values)
 
     answers = answer if isinstance(answer, list) else [answer]
     given = {_as_option_text(a).strip().lower() for a in answers if _has_value(a)}
     expected = {value.strip().lower() for value in expected_values}
     return bool(given & expected)
+
+
+def _as_number(text: str) -> Optional[float]:
+    # Same decimal-comma rule as the numeric question's own parsing.
+    try:
+        return float(text.strip().replace(",", "."))
+    except ValueError:
+        return None
 
 
 def _as_option_text(value: Any) -> str:
