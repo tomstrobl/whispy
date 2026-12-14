@@ -80,6 +80,12 @@ def test_a_full_experiment_checks_everything_before_it_opens_the_window(path):
     # the stimuli are checked before they are loaded
     setup = cells[first_cell_with(cells, before[0])]
     assert setup.index(before[0]) < setup.index(before[1])
+    # every questionnaire shown in the window is checked before it opens
+    shown = [cell.split("Questionnaire(questionnaire=")[1].split(",")[0]
+             for cell in cells[window:] if "Questionnaire(questionnaire=" in cell]
+    assert shown
+    for config in shown:
+        assert first_cell_with(cells, f"check_questionnaire({config})") < window
 
     # no cell before the window needs it or opens a window of its own, so an
     # error there shows its own message and no window is left open
