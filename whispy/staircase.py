@@ -198,7 +198,9 @@ class Staircase:
         Raises
         ------
         ValueError
-            If ``trial.levels`` is missing or empty, if the ``staircase:``
+            If ``trial.levels`` is missing or empty, if the default
+            ``build_screen`` is used and a level equals ``trial.standard``,
+            if the ``staircase:``
             block has a key that is not a parameter of this class, or if a
             value is not valid (see the class parameters).
         """
@@ -232,6 +234,17 @@ class Staircase:
 
         if build_screen is None:
             staircase_screen(cfg, levels[0])  # fail now on a bad trial block
+            # a level equal to the standard plays the same stimulus in every
+            # interval, so every button would count as correct; ids are
+            # compared as text because the handlers play 1 and "1" alike
+            standard = trial["standard"]
+            same = [level for level in levels if str(level) == str(standard)]
+            if same:
+                raise ValueError(
+                    f"`trial.levels` contains {same[0]!r}, which is also "
+                    f"`trial.standard` ({standard!r}). At that level every "
+                    f"interval plays the same stimulus and every answer "
+                    f"counts as correct. Remove it from `trial.levels`.")
 
             def build_screen(level):
                 return staircase_screen(cfg, level)

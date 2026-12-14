@@ -95,7 +95,7 @@ ui:
 trial:
   task: "Which interval is the **odd one out**?"   # prompt shown on top
   standard: 1                                       # the reference stimulus id
-  levels: [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]      # target ids, hardest -> easiest
+  levels: [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]      # target ids, hardest -> easiest; must not contain `standard`
   block_name: Staircase
   section_name: 3-AFC
 

@@ -6,7 +6,7 @@ import pandas as pd
 import pytest
 
 import whispy
-from whispy.utils import ResultsAutosaver
+from whispy.utils import ResultsAutosaver, read_config
 
 
 @pytest.fixture
@@ -248,3 +248,27 @@ def test_from_config_rejects_a_start_index_outside_the_levels(
     with pytest.raises(ValueError, match="start_index"):
         whispy.Staircase.from_config(
             str(configs / "staircase_n_afc.yml"), start_index=start_index)
+
+
+def _config_with_levels(configs, levels):
+    config = read_config(str(configs / "staircase_n_afc.yml"))
+    return dict(config, trial=dict(config["trial"], levels=levels))
+
+
+@pytest.mark.parametrize("levels", [[1, 2, 3, 4], [2, 3, "1"]])
+def test_from_config_rejects_a_level_that_is_the_standard(configs, levels):
+    # standard: 1; at that level every interval plays the same stimulus
+    # and every button would count as correct
+    config = _config_with_levels(configs, levels)
+    with pytest.raises(ValueError, match=r"trial\.standard.*\b1\b"):
+        whispy.Staircase.from_config(config)
+
+
+def test_from_config_lets_a_custom_build_screen_use_the_standard(configs):
+    config = _config_with_levels(configs, [1, 2, 3, 4])
+
+    staircase = whispy.Staircase.from_config(
+        config, start_index=0,
+        build_screen=lambda level: {"test": [level, 99], "correct": level})
+
+    assert staircase.next_screen()["test"] == [1, 99]
