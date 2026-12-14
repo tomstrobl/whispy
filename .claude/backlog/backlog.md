@@ -283,7 +283,7 @@ Numbers are never reused. Closed items are struck through; long ones move to `cl
      Needs two tests in one kernel with different rates.
      Fix direction: pass `samplerate=self.sampling_rate` to `sd.play` and stop writing the global default.
      Repro: `audio_checks.py rates`.
-   - **B5. `threshold()` returns the mean reversal index, not the mean level, when the levels are NumPy integers or `float32`.** [reproduced; re-run]
+   - ~~**B5. `threshold()` returns the mean reversal index, not the mean level, when the levels are NumPy integers or `float32`.**~~ **DONE** (branch `night/staircase-threshold-numpy-levels`, 2026-12-14) [reproduced; re-run]
      Where: `whispy/staircase.py:432` (`isinstance(v, (int, float))`).
      Reversal levels 19, 20, 19, 20, 19, 20: a list of `int` and `np.float64` give 19.5; `np.arange(10, 21)` and `np.float32` give 9.5.
      Not through YAML, which gives plain numbers.
