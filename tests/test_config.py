@@ -53,6 +53,58 @@ def test_every_shipped_config_loads_as_a_mapping(configs):
         assert isinstance(read_config(str(path)), dict), path.name
 
 
+def test_every_shipped_config_loads_to_what_plain_yaml_gives(configs):
+    # the duplicate-key check refuses, it never changes what a file means
+    for path in sorted(Path(configs).rglob("*.yml")):
+        with open(path, encoding="utf-8") as file:
+            assert read_config(path) == yaml.safe_load(file), path.name
+
+
+def test_read_config_refuses_a_top_level_key_written_twice(tmp_path):
+    path = tmp_path / "config.yml"
+    path.write_text("ui:\n  a: 1\nui:\n  b: 2\n", encoding="utf-8")
+
+    with pytest.raises(ValueError) as error:
+        read_config(path)
+    message = str(error.value)
+    assert "config.yml" in message
+    assert "'ui'" in message
+    assert "line 1" in message and "line 3" in message
+
+
+def test_read_config_refuses_a_nested_key_written_twice(tmp_path):
+    path = tmp_path / "config.yml"
+    path.write_text(
+        "output: osc\n"
+        "ui:\n"
+        "  title_fontsize: 20\n"
+        "  submit_label: Next\n"
+        "  title_fontsize: 30\n", encoding="utf-8")
+
+    with pytest.raises(ValueError, match=r"'title_fontsize'.*line 3.*line 5"):
+        read_config(path)
+
+
+def test_read_config_allows_the_same_key_in_different_blocks(tmp_path):
+    path = tmp_path / "config.yml"
+    path.write_text(
+        "ui:\n  fontsize: 1\nstaircase:\n  fontsize: 2\n"
+        "list:\n  - {a: 1}\n  - {a: 2}\n", encoding="utf-8")
+
+    assert read_config(path) == {"ui": {"fontsize": 1},
+                                 "staircase": {"fontsize": 2},
+                                 "list": [{"a": 1}, {"a": 2}]}
+
+
+def test_read_config_lets_a_key_override_a_merged_anchor(tmp_path):
+    path = tmp_path / "config.yml"
+    path.write_text(
+        "base: &base {a: 1, b: 2}\n"
+        "derived:\n  <<: *base\n  b: 3\n", encoding="utf-8")
+
+    assert read_config(path)["derived"] == {"a": 1, "b": 3}
+
+
 # ------------------------------------------------------------- load_design
 def test_load_design_without_overrides_is_the_design_file(design):
     assert load_design() == design

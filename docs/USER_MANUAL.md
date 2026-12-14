@@ -362,6 +362,12 @@ Almost always an indentation problem - YAML needs consistent spaces, no
 tabs. Compare your edit against the untouched parts of the file, or against
 the version on GitHub.
 
+**`ValueError: ... the key 'ui' is written twice in the same block`.**
+A config file has the same key twice at the same level, for example two
+`ui:` blocks. YAML would silently keep only the last one, so whispy stops
+instead. The message names the file and both lines: remove one of them, or
+move its keys into the other.
+
 **Windows open on the wrong monitor.**
 Set the `screen:` key in `configs/design.yml` (see section 11).
 
