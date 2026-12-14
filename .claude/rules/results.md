@@ -13,4 +13,5 @@ The contracts are in `CLAUDE.md` ("Results and plots", "Result shapes"); this fi
 
 - A 4-digit participant id (`0412`, from four one-digit `pid_*` answers) gives a file name of exactly the fallback shape, so no file-name pattern can tell them apart: `_next_number` takes the smallest free number, never the highest plus one, and matches only `<name>_<NNNN>_<YYYYMMDD>_<HHMMSS>[_<n>].csv`.
 - `.astype(bool)` on a correctness column read from a CSV counts every non-empty text (`WAHR`, `no`) and the ABX letters `A`/`B` as true. Map it through `_parse_bool` / `_correctness` in `whispy/utils/summaries.py`, which refuse an unknown value.
+- MUSHRA results are long form, so `rt` repeats on every stimulus row of a screen: a statistic per screen (RT box, rolling RT) must first keep one row per (`block`, `section`, `trial_id`), or a screen with more stimuli weighs more. The rating plots keep all rows.
 

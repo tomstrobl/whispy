@@ -223,12 +223,8 @@ Numbers are never reused. Closed items are struck through; long ones move to `cl
      `ui:\n  a: 1\nui:\n  b: 2` loads as `{'ui': {'b': 2}}`, and the newer UIs then use their defaults for the lost keys.
      Fix direction: a `SafeLoader` subclass whose mapping constructor raises on a duplicate key, with the key and the line.
      Repro: `io_checks.py`, section F.
-   - **A25. The MUSHRA RT plots count one screen's reaction time one time per test stimulus.** [reproduced; re-run with hand-built long-form rows, not rows from the real UI]
-     Where: `whispy/utils/plotting.py:530` (`plot_mushra_rt_over_trials`, `rolling(window=window)` over the rows) and `:489` (`plot_mushra_rt_boxplot`, `group["rt"]`).
-     3 screens with 4 stimuli, `rt` 10, 20, 30 s, `window=2`: 12 points with y = 10,10,10,10,15,20,20,20,25,30,30,30; expected 3 points, 10, 15, 25.
-     Boxplot, 4 screens with `rt` 10, 20, 30, 100 s where the last has 1 stimulus: median drawn 20.0, median over the screens 25.0.
-     Fix direction: reduce the table to one row per screen (`block`, `section`, `trial_id`) before the RT statistics; the rating plots keep all rows.
-     Repro: `results_mushra_plots.py`, sections 2 and 3.
+   - ~~**A25. The MUSHRA RT plots count one screen's reaction time one time per test stimulus.**~~ **DONE** (branch `night/mushra-rt-plots-per-screen`, 2026-12-14)
+     `plot_mushra_rt_over_trials` and `plot_mushra_rt_boxplot` keep one row per (`block`, `section`, `trial_id`); the repro now gives 3 points 10, 15, 25 and a median of 25.0, checked by two tests in `tests/test_plotting.py`.
    - **A26. A results CSV does not give back the stimulus ids: text ids that look like numbers change, different ids merge in the plots, and numeric ids sort as text.** [reproduced; re-run]
      Where: `whispy/utils/plotting.py:37` and `whispy/utils/summaries.py:50` (`pd.read_csv` with no `dtype`), `summaries.py:139` (`astype(str)` before the sort).
      Two hunters met it (`results` pass 2, `io`).
