@@ -195,9 +195,34 @@ def _used_stimulus_ids(cfg: Any) -> List[Tuple[Any, str]]:
     -------
     list of (id, where)
         Each id once, in config order, with a short description of the first
-        place that uses it (for the report).
+        place that uses it (for the report). Empty values are left out; see
+        :func:`_empty_stimulus_ids`.
     """
+    return _collect_stimulus_ids(cfg)[0]
+
+
+def _empty_stimulus_ids(cfg: Any) -> List[str]:
+    """Describe each place where the config needs a stimulus id but has none.
+
+    An empty value (``a:`` with nothing after it, or a ``~`` in a list) is
+    ``None`` in YAML, and a ``None`` id plays nothing: the participant hears
+    a silent interval. Only a MUSHRA or scale testing section's
+    ``reference`` may be empty (it means "no reference").
+
+    Returns
+    -------
+    list of str
+        One description per empty place, in config order (for the report).
+    """
+    return _collect_stimulus_ids(cfg)[1]
+
+
+def _collect_stimulus_ids(cfg: Any) -> Tuple[List[Tuple[Any, str]],
+                                               List[str]]:
+    """Walk the config once for :func:`_used_stimulus_ids` and
+    :func:`_empty_stimulus_ids`."""
     found: List[Tuple[Any, str]] = []
+    empty: List[str] = []
     seen = set()
 
     def add(stimulus_id: Any, where: str) -> None:
@@ -210,21 +235,27 @@ def _used_stimulus_ids(cfg: Any) -> List[Tuple[Any, str]]:
 
     def add_all(ids: Any, where: str) -> None:
         if isinstance(ids, (list, tuple)):
-            for stimulus_id in ids:
+            for number, stimulus_id in enumerate(ids, start=1):
+                if stimulus_id is None:
+                    empty.append(f"{where} has an empty item {number}")
                 add(stimulus_id, where)
         else:
             add(ids, where)
 
     if not isinstance(cfg, dict):
-        return found
+        return found, empty
 
     pairs = cfg.get("pairs")
     if isinstance(pairs, list):
-        for pair in pairs:
+        for number, pair in enumerate(pairs, start=1):
             if isinstance(pair, dict):
                 where = f"pair {pair.get('name', pair)!r}"
-                add(pair.get("a"), where)
-                add(pair.get("b"), where)
+                for key in ("a", "b"):
+                    if pair.get(key) is None:
+                        empty.append(
+                            f"pair {number} under `pairs:` has an empty "
+                            f"`{key}:`")
+                    add(pair.get(key), where)
 
     experiment = cfg.get("experiment")
     if isinstance(experiment, list):
@@ -236,14 +267,16 @@ def _used_stimulus_ids(cfg: Any) -> List[Tuple[Any, str]]:
                 if isinstance(section, dict):
                     where = f"section {section.get('section_name', '?')!r}"
                     add(section.get("reference"), where)
-                    add_all(section.get("test"), where)
+                    add_all(section.get("test"), f"{where} `test:`")
 
     trial = cfg.get("trial")
     if isinstance(trial, dict):
+        if "standard" in trial and trial["standard"] is None:
+            empty.append("`trial.standard` is empty")
         add(trial.get("standard"), "trial.standard")
         add_all(trial.get("levels"), "trial.levels")
 
-    return found
+    return found, empty
 
 
 def _is_defined(stimulus_id: Any, defined: Iterable[Any]) -> bool:
@@ -276,7 +309,9 @@ def check_stimuli(
     In both cases every stimulus id the experiment uses must be defined for
     the selected backend. The used ids are read from the config's
     ``pairs:`` (ABX), ``experiment:`` (MUSHRA, scale testing) and ``trial:``
-    (staircase) blocks.
+    (staircase) blocks. An empty id there (``a:`` or ``standard:`` with no
+    value, or ``~`` in a list) is a problem too, since it plays nothing;
+    only a section's ``reference`` may be empty.
 
     Parameters
     ----------
@@ -377,7 +412,10 @@ def check_stimuli(
         used = [(stimulus_id, "required_ids")
                 for stimulus_id in required_ids]
     else:
-        used = _used_stimulus_ids(cfg)
+        used, empty = _collect_stimulus_ids(cfg)
+        problems.extend(
+            f"{where}, which plays nothing: give it a stimulus id"
+            for where in empty)
 
     if defined:
         for stimulus_id, where in used:

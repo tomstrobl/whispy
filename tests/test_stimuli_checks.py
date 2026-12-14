@@ -12,7 +12,8 @@ import soundfile as sf
 
 from whispy.interfaces import SoundDevice
 from whispy.utils import check_stimuli, read_config
-from whispy.utils.stimuli_checks import _load_audio_stimuli, _used_stimulus_ids
+from whispy.utils.stimuli_checks import (
+    _empty_stimulus_ids, _load_audio_stimuli, _used_stimulus_ids)
 
 REPO_EXAMPLES = "examples/demo_stimuli"
 
@@ -196,6 +197,37 @@ def test_used_ids_tolerates_malformed_blocks():
         assert _used_stimulus_ids(cfg) == []
 
 
+def test_empty_ids_are_found_where_an_id_is_needed():
+    cfg = {
+        "pairs": [{"a": "x", "b": "y"}, {"a": None, "b": "y"}, {"a": "x"}],
+        "experiment": [{"block": [{"section": {
+            "section_name": "s1", "reference": None, "test": [1, None]}}]}],
+        "trial": {"task": "which?", "standard": None, "levels": [2, None]},
+    }
+    assert _empty_stimulus_ids(cfg) == [
+        "pair 2 under `pairs:` has an empty `a:`",
+        "pair 3 under `pairs:` has an empty `b:`",
+        "section 's1' `test:` has an empty item 2",
+        "`trial.standard` is empty",
+        "trial.levels has an empty item 2",
+    ]
+    assert None not in [i for i, _ in _used_stimulus_ids(cfg)]
+
+
+def test_no_empty_ids_where_none_is_allowed():
+    # a section without reference, and a trial block without a standard
+    # (ABX and scale testing configs have `trial:` for the task only)
+    cfg = {
+        "experiment": [{"block": [{"section": {
+            "section_name": "s1", "reference": None, "test": [1, 2]}}]}],
+        "trial": {"task": "which?"},
+    }
+    assert _empty_stimulus_ids(cfg) == []
+    for cfg in (None, [], {"pairs": "x", "experiment": [None, {"block": 3}],
+                           "trial": "t"}):
+        assert _empty_stimulus_ids(cfg) == []
+
+
 # ------------------------------------------------------------- check_stimuli
 def test_check_passes_and_reports_each_file(good_set, capsys):
     cfg, folder = good_set
@@ -249,6 +281,22 @@ def test_check_fails_for_an_undefined_id(good_set, capsys, extra, where):
     out = capsys.readouterr().out
     assert "'nope'" in out and where in out
     assert "not defined under SoundDevice:" in out
+
+
+@pytest.mark.parametrize("extra, where", [
+    ({"pairs": [{"a": None, "b": "b"}]}, "pair 1 under `pairs:` has an empty `a:`"),
+    ({"trial": {"standard": None, "levels": ["a", "b"]}}, "`trial.standard` is empty"),
+])
+def test_check_fails_for_an_empty_id(good_set, capsys, extra, where):
+    # an empty id plays nothing, so the participant would hear silence
+    cfg, folder = good_set
+    cfg.pop("pairs")
+    cfg.update(extra)
+    assert check_stimuli(cfg, folder) is False
+    out = capsys.readouterr().out
+    assert where in out and "All good" not in out
+    with pytest.raises(ValueError, match="give it a stimulus id"):
+        check_stimuli(cfg, folder, strict=True)
 
 
 def test_required_ids_override_the_config(good_set):

@@ -241,6 +241,10 @@ with a clear error that lists every violation):
 - **One sampling rate for all files** - you can't mix 44.1 kHz and 48 kHz in
   one experiment.
 - **Every id used in the trial plan must be defined** under `SoundDevice:`.
+- **No empty ids** - a pair's `a:` or `b:`, the staircase's `standard:`, or an
+  entry of a `test:` or `levels:` list left without a value would play
+  nothing, so the participant would hear a silent interval. Only a section's
+  `reference:` may be empty (it means "no reference").
 
 The setup cell of every test notebook runs a **pre-flight check**,
 `whispy.utils.check_stimuli(config_path, stimuli_dir, strict=True)`.

@@ -135,8 +135,8 @@ def abx_screens(config: Union[str, Dict[str, Any]]) -> List[Dict[str, Any]]:
     Raises
     ------
     ValueError
-        If ``pairs:`` or ``trial:`` is missing or malformed, or if
-        ``repetitions`` is less than 1.
+        If ``pairs:`` or ``trial:`` is missing or malformed, if a pair's
+        ``a`` or ``b`` is empty, or if ``repetitions`` is less than 1.
     """
     cfg = read_config(config)
     trial = _block(cfg, 'trial', 'abx_screens')
@@ -150,6 +150,12 @@ def abx_screens(config: Union[str, Dict[str, Any]]) -> List[Dict[str, Any]]:
             raise ValueError(
                 f"Pair {number} under `pairs:` must be a mapping with the "
                 f"keys `a` and `b`, but it is {pair!r}.")
+        for key in ('a', 'b'):
+            # an empty value would play nothing: the interval stays silent
+            if pair[key] is None:
+                raise ValueError(
+                    f"Pair {number} under `pairs:` has an empty `{key}:`. "
+                    f"Give it a stimulus id.")
     if 'task' not in trial:
         raise ValueError("abx_screens needs `trial.task` in the config.")
 
@@ -313,8 +319,9 @@ def staircase_screen(
     Raises
     ------
     ValueError
-        If ``trial.standard`` or ``trial.task`` is missing, or if
-        ``test.n_choices`` is less than 2.
+        If ``trial.standard`` or ``trial.task`` is missing, if
+        ``trial.standard`` is empty, or if ``test.n_choices`` is less
+        than 2.
     """
     cfg = read_config(config)
     trial = _block(cfg, 'trial', 'staircase_screen')
@@ -322,6 +329,11 @@ def staircase_screen(
         if key not in trial:
             raise ValueError(
                 f"staircase_screen needs `trial.{key}` in the config.")
+    # an empty standard would play nothing: those intervals stay silent
+    if trial['standard'] is None:
+        raise ValueError(
+            "`trial.standard` in the config is empty. Give it the stimulus "
+            "id of the standard.")
     n_choices = int((cfg.get('test') or {}).get('n_choices', 3))
     if n_choices < 2:
         raise ValueError(

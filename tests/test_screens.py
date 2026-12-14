@@ -103,6 +103,8 @@ def test_abx_does_not_change_the_config():
     (lambda c: c.update(pairs=[]), "pairs"),
     (lambda c: c.update(pairs=[{"a": "a1"}]), "Pair 1"),
     (lambda c: c.update(pairs=["a1"]), "Pair 1"),
+    (lambda c: c["pairs"][1].update(a=None), "Pair 2 .* empty `a:`"),
+    (lambda c: c["pairs"][0].update(b=None), "Pair 1 .* empty `b:`"),
     (lambda c: c.pop("trial"), "trial"),
     (lambda c: c.update(trial={}), "trial.task"),
     (lambda c: c.update(experiment={"repetitions": 0}), "repetitions"),
@@ -420,6 +422,7 @@ def test_staircase_screen_names_come_from_the_trial_block():
 @pytest.mark.parametrize("change, message", [
     (lambda c: c.pop("trial"), "trial"),
     (lambda c: c["trial"].pop("standard"), "trial.standard"),
+    (lambda c: c["trial"].update(standard=None), "trial.standard.* empty"),
     (lambda c: c["trial"].pop("task"), "trial.task"),
     (lambda c: c["test"].update(n_choices=1), "n_choices"),
 ])
@@ -497,6 +500,7 @@ def test_from_config_staircase_block_is_optional():
     (lambda c: c["trial"].update(levels=[]), "trial.levels"),
     (lambda c: c.pop("trial"), "trial.levels"),
     (lambda c: c["trial"].pop("standard"), "trial.standard"),
+    (lambda c: c["trial"].update(standard=None), "trial.standard.* empty"),
     (lambda c: c.update(staircase={"n_upp": 1}), "n_upp"),
     (lambda c: c.update(staircase=[1]), "staircase"),
     (lambda c: c.update(staircase={"n_down": 0}), "n_down"),
