@@ -253,7 +253,10 @@ used in the trial plan has an entry with an `address` under
 
 Use the `full_experiment_<test>.ipynb` notebook. It first **checks the
 setup** with no window open: it reads the config, runs the pre-flight check
-of the stimuli, builds the stimuli handler and builds the trial list. If
+of the stimuli, checks the consent questionnaire config
+(`whispy.ui.check_questionnaire`: every question `type` is supported and
+every `ui:` setting the questionnaire needs is there), builds the stimuli
+handler and builds the trial list. If
 anything is wrong, the notebook stops there with an error that says what to
 fix - before the participant sees anything. Then it runs, in order:
 

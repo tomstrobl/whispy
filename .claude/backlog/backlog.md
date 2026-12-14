@@ -167,7 +167,7 @@ Numbers are never reused. Closed items are struck through; long ones move to `cl
      `build_progress_widget` with `total: 2**31` raises the same `OverflowError`.
      Fix direction: catch `KeyError` and `OverflowError` in the two resolvers and clamp the pixel values before `resize()`; valid values must resolve to the same sizes.
      Repro: `ui_shell_checks.py degenerate_real` and `ui_shell_checks.py degenerate`.
-   - **A17. A mistake in a questionnaire config stops the full experiment after the welcome screen, with the fullscreen host left open.** [reproduced; re-run for the raise and the open host; read only for the notebook cell order and for the `KeyError` of a removed `ui:` key]
+   - ~~**A17. A mistake in a questionnaire config stops the full experiment after the welcome screen, with the fullscreen host left open.**~~ **DONE** (branch `night/questionnaire-config-check`, 2026-12-14: `whispy.ui.check_questionnaire` in each full experiment's setup cell) [reproduced; re-run for the raise and the open host; read only for the notebook cell order and for the `KeyError` of a removed `ui:` key]
      Where: `whispy/ui/questionnaire.py:666` (`Unsupported question type`), the direct `self._ui_cfg[...]` reads (`:121`, `:131`, `:152`, `:202`); in `examples/full_experiment_*.ipynb` the consent cell runs after the cell that opens the host.
      `type: singel_choice` with `parent=host`: `ValueError`, host visible `True`, `_allow_close` `False`; `host.close()` from a new cell closes it.
      The rule "every cell that can fail on the config runs before the welcome cell" does not cover the questionnaire configs.
