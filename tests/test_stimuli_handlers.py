@@ -7,6 +7,7 @@ client is replaced by one that records what it would send.
 import numpy as np
 import pyfar as pf
 import pytest
+import sounddevice as sd
 import yaml
 
 from whispy.interfaces import OSCHandler, SoundDevice, build_stimuli_handler
@@ -79,6 +80,36 @@ def test_output_sounddevice_builds_a_sounddevice(config, tmp_path, output,
 @pytest.mark.parametrize("loop", [True, False])
 def test_loop_reaches_the_sounddevice(config, tmp_path, loop):
     assert build_stimuli_handler(config, tmp_path, loop=loop).loop is loop
+
+
+def test_each_sounddevice_plays_at_its_own_sampling_rate(tmp_path,
+                                                        monkeypatch):
+    # Two tests with different sampling rates in one kernel: building the
+    # second handler must not change the playback speed of the first.
+    for name, rate in (("x.wav", 44100), ("y.wav", 48000)):
+        signal = pf.Signal(0.1 * np.ones((1, rate)), rate)
+        pf.io.write_audio(signal, tmp_path / name)
+    played = []
+    monkeypatch.setattr(
+        "sounddevice.play",
+        lambda data, samplerate=None, **kwargs: played.append(
+            (data.shape, samplerate, kwargs)))
+    monkeypatch.setattr("sounddevice.stop", lambda *args, **kwargs: None)
+    monkeypatch.setattr("sounddevice.default.samplerate", None)
+
+    first = SoundDevice({"SoundDevice": {"x": {"file": "x.wav"}}}, tmp_path,
+                        loop=False)
+    second = SoundDevice({"SoundDevice": {"y": {"file": "y.wav"}}}, tmp_path,
+                         loop=True)
+    first.play("x")
+    second.play("y")
+    first.play("x")
+
+    assert played == [((44100, 1), 44100, {"loop": False}),
+                      ((48000, 1), 48000, {"loop": True}),
+                      ((44100, 1), 44100, {"loop": False})]
+    # the process-wide default stays untouched
+    assert sd.default.samplerate is None
 
 
 def test_loop_is_on_by_default(config, tmp_path):

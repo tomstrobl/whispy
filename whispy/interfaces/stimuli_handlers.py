@@ -97,10 +97,10 @@ class SoundDevice(StimuliHandler):
 
         for entry in entries:
             self.stimuli[entry.stimulus_id]["signal"] = entry.signal
+        # passed to every `sd.play` call rather than written to the
+        # process-wide `sd.default.samplerate`, so a second handler with
+        # another rate in the same kernel cannot change this one's speed
         self.sampling_rate = entries[0].sampling_rate
-
-        # sounddevice settings
-        sd.default.samplerate = self.sampling_rate
         self.loop = loop
 
     def play(self, stimulus: str) -> None:
@@ -113,7 +113,8 @@ class SoundDevice(StimuliHandler):
             The name of the stimulus as defined in the stimuli configuration
         """
         sd.stop()
-        sd.play(self.stimuli[stimulus]['signal'].time.T, loop=self.loop)
+        sd.play(self.stimuli[stimulus]['signal'].time.T,
+                samplerate=self.sampling_rate, loop=self.loop)
 
     def stop(self, stimulus: str | None = None) -> None:
         """
