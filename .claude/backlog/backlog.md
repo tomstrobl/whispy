@@ -395,7 +395,8 @@ Numbers are never reused. Closed items are struck through; long ones move to `cl
      Where: `whispy/screens.py:172` (`shuffle_trials` default), `:166` (`seed` default), `:315` (`n_choices` default 3 changed to 2, which moves the chance level from 1/3 to 1/2).
      Fix direction: tests with configs that leave the keys out.
      Repro: `tests_mutate.py 21 22` and `tests_mutate_2.py 11`.
-   - **C10. Two result columns can hold a wrong value and the suite passes: the MUSHRA `rt` and the ScaleTest `scale_max`.** [reproduced; re-run]
+   - ~~**C10. Two result columns can hold a wrong value and the suite passes: the MUSHRA `rt` and the ScaleTest `scale_max`.**~~ **DONE** (branch `night/result-column-tests`, 2026-12-14) [reproduced; re-run]
+     Closed: `tests/test_result_columns.py` drives one ScaleTest screen (three questions that differ in every recorded field, each with a minimum unlike its maximum) and one MUSHRA screen (tiles dropped at known values, no `debug`) through their gates and asserts every column `CLAUDE.md` lists, value by value; `tests_mutate.py 10` and `tests_mutate_2.py 3` are now killed.
      Where: `whispy/ui/drag_and_drop_mushra.py:379` (`row["rt"]` set to `None`), `whispy/ui/scale_testing.py:1019` (`scale_max` given `spec.minimum`).
      Not checked: `scale_min`, `scale_type`, `interaction_method`, `prompt`.
      Fix direction: the result tests assert every column that `CLAUDE.md` lists, with a question whose minimum and maximum differ.
