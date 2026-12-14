@@ -309,8 +309,10 @@ class NAFC(_BaseUIWindow):
         # The content box is extended a little past the configured height so
         # the progress bar (flush at its bottom edge) sits a bit lower; the
         # footer spacing below compensates, so the hint and everything above
-        # it keep their position.
-        progress_drop = min(24, max(0, self._window_height - 28 - area_h))
+        # it keep their position. The extension takes only what the top
+        # offset leaves free, so the content never gets taller than the window.
+        top_offset, progress_drop = self._resolve_vertical_offsets(
+            self._window_height, area_h, self._content_top_share, reserved=28)
         content.setFixedSize(area_w, area_h + progress_drop)
         layout = QVBoxLayout(content)
         layout.setContentsMargins(0, 0, 0, 0)
@@ -424,8 +426,7 @@ class NAFC(_BaseUIWindow):
         # the window center). The top share is a fixed spacer so the content
         # box's downward extension (progress_drop) only moves its bottom edge,
         # not the block itself.
-        outer_layout.addSpacing(round(
-            self._content_top_share * max(0, self._window_height - 28 - area_h)))
+        outer_layout.addSpacing(top_offset)
         outer_layout.addWidget(content, alignment=Qt.AlignmentFlag.AlignHCenter)
         outer_layout.addStretch(1)
         self._host.setCentralWidget(container)

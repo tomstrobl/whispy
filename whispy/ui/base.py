@@ -371,6 +371,39 @@ class _BaseUIWindow(QMainWindow):
         height = max(min_h, min(max_h, int(win_h * y_pct)))
         return width, height
 
+    @staticmethod
+    def _resolve_vertical_offsets(
+        window_height: int,
+        area_height: int,
+        top_share: float,
+        *,
+        reserved: int,
+        max_drop: int = 24,
+    ) -> tuple[int, int]:
+        """Split the free window height around a content area.
+
+        The free height is what the window has left after the content area
+        and ``reserved`` (the outer margins). ``top_share`` (0..1) of it goes
+        above the content area. The content box may then extend downward by
+        up to ``max_drop`` px, so the progress bar at its bottom edge sits a
+        little lower, but only into the free height that the top offset
+        leaves. The sum ``reserved + top_offset + area_height + drop`` is thus
+        never more than ``window_height`` (given an area that fits the
+        window, which ``_resolve_area_size`` ensures), and a fullscreen host
+        is never forced to grow. This is the single placement rule shared by
+        N-AFC, ABX and scale testing.
+
+        Returns
+        -------
+        tuple of int
+            ``(top_offset, drop)`` in px.
+        """
+        free = max(0, int(window_height) - int(reserved) - int(area_height))
+        share = min(1.0, max(0.0, float(top_share)))
+        top_offset = min(free, round(share * free))
+        drop = min(int(max_drop), free - top_offset)
+        return top_offset, max(0, drop)
+
     def _move_host_to_screen(self, screen: QScreen) -> None:
         """Associate the host window with ``screen`` and center it there.
 
