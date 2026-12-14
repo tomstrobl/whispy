@@ -206,7 +206,8 @@ Numbers are never reused. Closed items are struck through; long ones move to `cl
      With `stimuli: {}` the handler builds with zero stimuli while `check_stimuli` reports a problem.
      Fix direction: `None` means the default (as in `load_design`), a wrong type raises a `ValueError` that names the key, and `OSCHandler` refuses an empty `stimuli:`.
      Repro: `audio_null_keys.py` and `audio_checks.py output_key`.
-   - **A22. A WAV with zero samples makes the pre-flight check crash with a NumPy error in place of a report.** [reproduced; re-run]
+   - ~~**A22. A WAV with zero samples makes the pre-flight check crash with a NumPy error in place of a report.**~~ **DONE** (branch `night/stimuli-check-empty-wav`, 2026-12-14) [reproduced; re-run]
+     Closed: `_load_audio_stimuli` reports "id 's': empty.wav has no samples" and goes on with the next file; the report line says `EMPTY`; `check_stimuli` returns `False` and `SoundDevice` lists it in its one `ValueError`. Tests in `tests/test_stimuli_checks.py`.
      Where: `whispy/utils/stimuli_checks.py:94` (`np.max(np.abs(signal.time))`, outside the `try` at `:85-87`).
      `check_stimuli(cfg, dir)` with `strict=False`, documented to return a bool, raises `ValueError: zero-size array to reduction operation maximum which has no identity`; `SoundDevice` raises the same text, which names neither the id nor the file.
      It stops at load time.
