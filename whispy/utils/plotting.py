@@ -706,7 +706,15 @@ class Plotting:
         config_path: Optional[Union[str, Path]] = None,
         save: bool = True,
     ) -> Optional[Path]:
-        """Plot a classic MUSHRA summary plot with one subplot per attribute."""
+        """Plot a classic MUSHRA summary plot with one subplot per attribute.
+
+        Raises
+        ------
+        ValueError
+            If ``ax`` is given and the results hold more than one attribute:
+            one axes cannot show one subplot per attribute. Leave ``ax`` out,
+            or pass the rows of one attribute only.
+        """
         plot_df, stimulus_col, attribute_col = self._prepare_mushra_ratings(
             results, stimulus_col, rating_col, attribute_col)
 
@@ -716,6 +724,13 @@ class Plotting:
         ]
         if not attribute_groups:
             return None
+        if ax is not None and len(attribute_groups) > 1:
+            names = ", ".join(repr(label) for label, _ in attribute_groups)
+            raise ValueError(
+                f"ax= holds one subplot, but the results have "
+                f"{len(attribute_groups)} attributes ({names}); leave ax out "
+                f"to get one subplot per attribute, or pass the rows of one "
+                f"attribute only")
 
         created_fig = ax is None
         if created_fig:

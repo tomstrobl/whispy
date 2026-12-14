@@ -314,7 +314,7 @@ Numbers are never reused. Closed items are struck through; long ones move to `cl
      The summary returns n=2, 50.0 %, CI 9.5 to 90.5; the plot raises `KeyError: 'section_name'`.
      Fix direction: draw one `overall` bar, or raise the `ValueError` used for `correct_bool`.
      Repro: `results_checks.py`, section 5.
-   - **B10. `plot_mushra_summary_distribution` with `ax=` draws only the first attribute and drops the others without a message.** [reproduced; re-run]
+   - ~~**B10. `plot_mushra_summary_distribution` with `ax=` draws only the first attribute and drops the others without a message.**~~ **DONE** (branch `night/mushra-distribution-ax-attributes`, 2026-12-14): `ax=` with more than one attribute now raises a `ValueError` that names them.
      Where: `whispy/utils/plotting.py:701` (`axes = [ax]`) and the `zip(axes, attribute_groups)` loop below it.
      2 attributes (`quality`, `width`): one subplot, title `... (Attribute: quality)`.
      Fix direction: refuse `ax=` with more than one attribute, or accept a sequence of axes.
