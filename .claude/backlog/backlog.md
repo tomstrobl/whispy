@@ -43,3 +43,364 @@ Numbers are never reused. Closed items are struck through; long ones move to `cl
    Source: session fixing item 10, 2026-12-14, comparing the real monitors of the development Mac with the sizes the UIs use.
    `_BaseUIWindow._resolve_window_size()` takes the fullscreen size from `_target_screen_size()`, which returns `availableGeometry()` (the screen without menu bar, Dock or taskbar), and the window is then shown with `showFullScreen()`, which covers the whole screen. On the built-in display of the development Mac that is 1800 x 1130 for the layout and 1800 x 1169 for the window; on the external monitor 3008 x 1662 and 3008 x 1692. `NAFC`, `ABX` and `ScaleTest` take `content_area_size`, `content_top_share` and the font and button scale from the smaller height, so the content is about 3 % smaller than configured and the extra height all goes below the content. Read from the code and the two screen sizes; not measured in a real fullscreen window, and only a person can say whether it is visible.
    Done when: for `window_size: fullscreen` the layout height equals the height of the fullscreen window on the target screen, a headless test holds that with a screen whose available height is smaller than its height, and a person has looked at one test screen on macOS.
+
+12. **Bug hunt 2026-12-14 (branch `bug-hunt-2026-12-14`, base `02b3d70`): 56 entries in 3 groups; a fixed one is struck through.**
+   Source: bug hunt 2026-12-14-1418.
+   13 hunters worked 9 beats (`scheduler`, `staircase` twice, `audio` twice, `ui-shell`, `ui-trials`, `questionnaire`, `results` twice, `io`, `tests` twice).
+   Their lenses were: read for the unhandled case, feed it the degenerate, lie to the parser, compare two routes to one answer, move it and shrink it, walk the real-time path, and hold a claim to its check (single-line mutations of `whispy/` against the whole suite).
+   Nothing was fixed, and no project source was changed.
+   Grades: *reproduced; re-run* means that a hunter ran it and the write-up ran it again at `02b3d70` and got the same result; *reproduced* means that only the hunter ran it; *read only* means that it comes from reading the code and nobody ran it.
+   The numbers in an entry are those of the re-run.
+   The repro programs are in `.claude/backlog/repro/item-12/`.
+   Run each from the repo root as `conda run -n whispy python .claude/backlog/repro/item-12/<file> [section]`; they use the offscreen Qt platform, replace `sounddevice` and the UDP client, and open no window and play no sound.
+   A program started as a file can import `whispy` from the editable install: set `PYTHONPATH` to the root of the checkout you want to test.
+   The four mutation programs (`tests_mutate.py`, `tests_mutate_2.py`, `staircase_mutate.py`, `ui_shell_mutate.py`) and `audio_mutants.sh` edit files under `whispy/` and restore them: run them only in a clean worktree, never in a checkout with uncommitted work.
+   Line numbers are those of `02b3d70`.
+
+   **Group A: a participant or a researcher can meet it through the notebooks and the YAML.**
+
+   - **A1. A run whose window is closed or not visible finishes at once and returns, and autosaves, one unanswered row per trial; a staircase counts each of them as a wrong answer.** [reproduced; re-run]
+     Where: `whispy/ui/base.py:493` (`wait_until_closed` returns when the host is not visible), `:535` (`closeEvent` quits the blocked loop), `whispy/runners.py:123` (`_run_screens` takes the return as a completed screen).
+     Route 1: `debug=True` and a click on the close button during a trial.
+     Route 2: a test cell that is run again after the thank-you cell closed the host.
+     ABX with `configs/abx.yml`: 16 rows returned, 0 with an answer, `after_trial` called 16 times, 0 stimuli played; `abx_summary` reports `n=16, n_correct=0, 0.0 %`, CI 0.0 to 19.4, which reads as a real result below chance.
+     Staircase: 20 rows, 0 correct, 0 reversals, the track ends at level 12.
+     Fix direction: make "the window was closed" a different outcome from "the screen was submitted", so that `_run_screens` and `run_staircase` stop and keep `partial_results`; the submit path and the rule that a `parent` host stays open after a complete run must not move.
+     Repro: `ui_shell_checks.py closed_host` and `ui_shell_checks.py reused_host`.
+   - **A2. With `test.autoplay: true` the `rt` column of the staircase results includes the whole automatic run-through, and when the participant interrupts the run-through the N-AFC window's own `rt` starts at the screen too.** [reproduced; re-run]
+     Where: `whispy/staircase.py:281` and `:312` (the staircase's own timer), `whispy/runners.py:404-408` (`show_nafc` reads only `correct_bool` from the window), `whispy/ui/n_afc.py:510` (the timer restarts only when the run-through finishes), `:442` (`_on_choice_clicked` cancels the run-through and leaves `_start_time`).
+     Two hunters met it from two sides (`staircase`, `ui-trials`).
+     3 intervals with the 1 s fallback duration, answer 0.5 s after the run-through: the staircase rows say 4.88 s and 4.70 s, the N-AFC windows say 0.52 s and 0.52 s.
+     Finished run-through: window `rt` 0.60 s; run-through interrupted at 2.5 s: window `rt` 2.71 s, in the same column with no mark.
+     `CLAUDE.md` says that with autoplay `rt` "starts when the run-through ends".
+     Fix direction: `run_staircase` hands the window's `rt` to the staircase (an optional `rt` argument of `update()`, the own timer stays the fallback for a custom `run_trial`), and `_cancel_autoplay` gets one documented zero point for an interrupted run-through; `rt` without autoplay must not move.
+     Repro: `staircase_checks.py rt` (about 10 s) and `ui_trials_checks.py autoplayrt`.
+   - **A3. A numeric question stores a number that is not the number the participant typed and sees: on a German system `1.000` is stored as 1.0.** [reproduced; re-run, locale `de_DE`]
+     Where: `whispy/ui/questionnaire.py:469-470` (`QDoubleValidator`, which follows the system locale) and `:476-477` (`_parse_numeric`: `replace(",", ".")` and `float()`).
+     4 of 6 typed inputs go wrong: `1.000` gives 1.0 (expected 1000.0); `1.5` is stored but the validator calls it not acceptable; `12.345,6` is acceptable but counts as not answered, so a required question cannot be passed; `12,345.6` shows as `12,3456` and is stored as 12.3456.
+     On an English locale the mirror case (`1,000` gives 1.0) is read only.
+     Fix direction: parse with the locale the validator uses (`QLocale.toDouble`), or give the validator one fixed locale and refuse group separators; `is_answered()` must agree with `hasAcceptableInput()`, and `1,5` and `1.5` must both still give 1.5.
+     Repro: `questionnaire_checks.py`, section 1.
+   - **A4. A held key is read as many presses: with `single_replay` one long press of a number key uses up the participant's only replay, and Space restarts the ScaleTest stimulus on every repeat.** [reproduced; re-run for N-AFC and ScaleTest; read only for ABX and MUSHRA]
+     Where: `whispy/ui/n_afc.py:603`, `abx.py:604`, `scale_testing.py:929`, `drag_and_drop_mushra.py:299` (`_handle_key_press`; none checks `event.isAutoRepeat()`).
+     N-AFC with `single_replay: true`: 1 press and 14 auto-repeats of `1` give `play_count` 2, and the next real press plays 0 times (expected 1).
+     ScaleTest: 1 press and 14 repeats of Space give 15 `play()` calls.
+     Fix direction: ignore auto-repeat events in the four filters and still consume them; a real second press must still count.
+     Repro: `ui_trials_checks.py autorepeat`.
+   - **A5. Enter on the "listen first" popup does not dismiss it but opens one more, and the popups stay open after the experiment window closes.** [reproduced; re-run for N-AFC; read only for ABX and ScaleTest]
+     Where: `whispy/ui/n_afc.py:566-568` (`_show_listen_hint` builds a new `InfoWindow` on every refused submit), `:612` (the application-level filter takes Enter also when the popup has the focus), `whispy/ui/info_window.py:190` (`_orphaned_windows.append(self)`); the same shape at `abx.py:572` and `scale_testing.py:896`.
+     One Enter on the test with the gate closed: 1 popup; 4 more Enter on the popup: 2, 3, 4, 5 popups, all at x 699, y 464, so they look like one popup that needs 5 clicks.
+     After `host.close()`: 5 popups still visible, 5 entries in `_orphaned_windows`.
+     Fix direction: one live hint per trial, the popup takes Enter while it is open, and `unblock()` and `closeEvent` close a trial's popup; the hint must stay non-blocking.
+     Repro: `ui_shell_checks.py popup_enter` and `ui_shell_checks.py popup_stack`.
+   - **A6. After a kernel interrupt or an error in the middle of a trial the trial stays alive: playback is not stopped, N-AFC autoplay goes on in the closed window, and the next questionnaire loses typed characters.** [reproduced; re-run]
+     Where: `whispy/runners.py:126-130` (`_run_screens`, `except BaseException` closes only the host) and `:418` (`run_staircase`); the trial's `closeEvent` (`n_afc.py:634`, `abx.py:638`, `scale_testing.py:956`, `drag_and_drop_mushra.py:312`) never runs for a trial that lives in a `parent` host; `whispy/ui/base.py:527` (the host has no `stimuli_handler`, so its `closeEvent` stops nothing).
+     `handler.stop()` calls after the interrupt: 0 for ABX and 0 for the staircase.
+     N-AFC with `autoplay: true`: 3 more `play()` calls in the 3 s after the window closed.
+     The trial's key filter stays installed: typing `ab12x` into the first field of the consent questionnaire left `''` after the ABX interrupt (5 `play()` calls) and `'abx'` after the staircase interrupt (2 `play()` calls).
+     The `pid_1` to `pid_4` fields are such fields, so a wrong participant id in the file name is possible.
+     Fix direction: on the error path end the current trial (cancel timers, stop playback, remove the key filter), for example by letting the host's close end the UI that owns its central widget; `error.partial_results` and the re-raise must not change.
+     Repro: `ui_trials_checks.py interrupt`.
+   - **A7. A section that mixes number ids and name ids (`test: [2, 3, anchor]`) plays nothing for the number ids when the conditions are shuffled, which is the default, and the pre-flight check says "All good".** [reproduced; re-run]
+     Where: `whispy/experiment_scheduler.py:195` (`rng.permutation(conditions)` gives the list one NumPy dtype), `whispy/screens.py:39` (`_plain` keeps the wrong type), `whispy/ui/drag_and_drop_mushra.py:252` (no retry), `whispy/screens.py:263-265` (the `per_stimulus_questions` lookup).
+     With the shipped MUSHRA config, stimulus 4 renamed to `anchor`: fixed order 0 of 4 tiles fail; default order 2 of 4 tiles raise `KeyError: '2'` and `KeyError: '3'` and play nothing, and the results hold `'2'`, `'3'` as text.
+     Scale testing: 2 of 3 screens get the common `questions:` and not their own, with no error.
+     `[1, 2, 0.5]` becomes `[1.0, 2.0, 0.5]`.
+     `tests/test_experiment_scheduler.py:50` converts every id with `int(c)`, so the suite cannot see it.
+     Fix direction: shuffle indices and not values (`[conditions[i] for i in rng.permutation(n_conditions)]`); this changes the order a given seed gives, so decide if that is acceptable.
+     Repro: `scheduler_mixed_ids_e2e.py` and `scheduler_checks.py mixed`.
+   - **A8. A repeated id loses an answer without a message: a stimulus that is twice in one MUSHRA section gets the same rating in both rows, and two ScaleTest questions with the same `id` share one answer.** [reproduced; re-run]
+     Where: `whispy/ui/drag_and_drop_mushra.py:360-362` (`get_results`: `ratings` is a dict keyed by stimulus id); `whispy/ui/scale_testing.py:193` (`_answers` keyed by `qid`), `:370` (ids taken from the config with no uniqueness check).
+     MUSHRA, `test: [2, 3, 2]`, tiles at 0.128, 0.368, 0.608: the rows are `(2, 0.608), (3, 0.368), (2, 0.608)`, so 1 of 3 ratings is wrong.
+     A hidden reference (`reference: 1, test: [1, 2, 3]`) is correct in 3 of 3 rows.
+     ScaleTest, two questions with `id: quality`: the participant answered 1 of 2, the gate passed, and both rows hold answer 4.
+     Fix direction: build the MUSHRA rows by tile position and not by stimulus id, or refuse a duplicate at load time in the scheduler; refuse repeated question ids when the questions are parsed; the result columns must not change.
+     Repro: `scheduler_duplicate_ids.py` and `ui_trials_checks.py dupqid`.
+   - **A9. A question that `depends_on` a numeric question with an integer value is never shown.** [reproduced; re-run]
+     Where: `whispy/ui/questionnaire.py:700` (`_dependency_satisfied`), `:711` (`_as_option_text`), `:675` (`_parse_depends_on`).
+     The numeric answer is the float `2.0`, compared as the text `"2.0"` with the expected text `"2"`: typed `2`, dependent shown `False`.
+     Read only: the dependent row is then saved with `answer: None`, and a `required: true` dependent is skipped by the gate.
+     Fix direction: compare numbers as numbers when the controller's answer is numeric; the text comparison for the choice types stays case-insensitive.
+     Repro: `questionnaire_checks.py`, section 2.
+   - **A10. With descriptive level names `plot_staircase` draws the levels in the order they were first presented, and the threshold line sits on the wrong level.** [reproduced; re-run]
+     Where: `whispy/utils/plotting.py:303` (the `level` column becomes a matplotlib category axis), `:317` (`ax.axhline(threshold)` puts the mean reversal index on that axis).
+     Both staircase notebooks call `plotting.plot_staircase(results, threshold=staircase.threshold())`, and `CLAUDE.md` says that real configs should use descriptive ids.
+     Levels `diff_1dB, diff_2dB, diff_4dB, diff_8dB`, `start_index=2`: the y axis from bottom to top is `diff_4dB, diff_2dB, diff_1dB, diff_8dB`.
+     `threshold()` is 1.67; the line at y = 1.67 is nearest to the label `diff_1dB`, and the level at that index is `diff_4dB`.
+     Fix direction: for non-numeric levels plot `level_index` and label the ticks with the level names in config order; the numeric plot, the reversal markers and the signature must not move.
+     Repro: `staircase_plot.py`.
+   - **A11. A staircase config whose `trial.levels` contains `trial.standard` loads without an error, and at that level every button is the correct answer.** [reproduced; re-run]
+     Where: `whispy/staircase.py:163` (`from_config` does not compare the levels with the standard), `whispy/screens.py:275` (`staircase_screen`), `whispy/ui/n_afc.py:691` (`correct_bool` compares stimulus ids).
+     `standard: 1`, `levels: [1, 2, 3, 4]`: the screen is `test: [1, 1, 1]`, `correct_bool` is `True` for each of the 3 buttons, and a simulated run that starts there stays there for 20 of 20 trials with 0 reversals and threshold `None`.
+     `check_stimuli` does not object.
+     Fix direction: `Staircase.from_config` (default `build_screen` only) raises a `ValueError` that names the level; a custom `build_screen` stays free.
+     Repro: `staircase_checks.py standard`.
+   - **A12. An empty stimulus id (`standard:` or a pair's `a:` with no value) passes the pre-flight check and the screen builder, and the participant then gets silent intervals.** [reproduced; re-run for the check, the builders and `SoundDevice.play(None)`; read only for the UI catching the error]
+     Where: `whispy/screens.py:312` (`staircase_screen` tests `key not in trial`, not the value), `abx_screens` (`:101`, the pair check), `whispy/utils/stimuli_checks.py` (`_used_stimulus_ids`).
+     `trial.standard:` empty in `configs/staircase_n_afc.yml`: `check_stimuli(strict=True)` prints "All good: ... all 11 stimulus ids the experiment uses are defined", and the first screen is `test: [None, None, 12]`, so the target is the only interval with sound.
+     `a:` empty in one ABX pair: "all 1 stimulus ids ... are defined", and the screen is `{'a': None, 'b': 2, 'x': None}`.
+     `SoundDevice.play(None)` raises `KeyError: None` at `stimuli_handlers.py:113`, which the UI swallows.
+     Fix direction: treat a `None` id as missing in `staircase_screen`, `abx_screens` and the id collection of `check_stimuli`, with a `ValueError` that names the key; the run-time failsafe must not change.
+     Repro: `io_checks.py`, sections C, D, G, H.
+   - **A13. With `output: osc`, a config that `check_stimuli(strict=True)` calls ready can run a whole trial in which no OSC message is sent, or a wrong one, and a results row is still written.** [reproduced; re-run]
+     Where: `whispy/interfaces/stimuli_handlers.py:223` and `:243` (`play` and `_send`, `list(args)`), `:206` (the load check asks only that the key `address` exists), `whispy/utils/stimuli_checks.py:282` (same check), `:180` (`_is_defined` accepts the string form of an id for both backends), `whispy/ui/abx.py:536-542` and `whispy/ui/n_afc.py:459-477` (`_play_stimulus` retries `str(id)` only for `SoundDevice`).
+     One ABX trial per config, 3 play clicks: `args: [1]` 3 messages; `args: 1` 0 messages; `args: left` 3 messages with args `['l','e','f','t']`; `address: 1` 0 messages; ids quoted under `OSCHandler.stimuli` and plain numbers in `pairs:` 0 messages.
+     All pass the check, the gate passes, and 1 row is written each time.
+     Fix direction: validate each OSC entry once at load time in one place that `OSCHandler.__init__` and `check_stimuli` share (`address` a non-empty string, `args` and `stop_args` a list or a scalar wrapped into one), and make the id lookup the same for both backends; a failing `play()` must still never block the participant.
+     Repro: `audio_osc_ui.py`, and `audio_checks.py osc` and `audio_checks.py osc_real` for the handler alone.
+   - **A14. The "listen first" popup opens on the `design.yml` monitor, not on the monitor the test runs on.** [reproduced; re-run for N-AFC with two simulated monitors; read only for the other callers; not seen on real monitors]
+     Where: `whispy/ui/info_window.py:103` (`design.get("screen")` from the global design only), `whispy/ui/base.py:288-297` (`_target_screen` looks at the popup's own host), and each caller that builds a popup with no `parent`: `n_afc.py:568`, `abx.py:572`, `scale_testing.py:896`, `questionnaire.py:157`, `drag_and_drop_mushra.py:338` and `:563`.
+     With `ui: screen: right` in the staircase config the host is on "right" at (1922, 2, 1280 x 720) and the popup opens on "left" at (701, 466, 517 x 148): 0 px of it is inside the test window, so the participant sees a submit that does nothing.
+     Fix direction: give the popup the screen of the window that opens it; a popup opened with no test window must still follow `design.yml`.
+     Repro: `ui_shell_checks.py popup_screen`.
+   - **A15. An info screen does not wrap a long sentence: its end is cut off at the right and needs a horizontal scroll.** [reproduced; re-run; how it looks needs a person]
+     Where: `whispy/ui/info_window.py:133` (`setWordWrap(False)`), `:195` (`_resize_to_content` caps the visible width and leaves the label at its one-line width), `:238` (`_measure_markdown` takes the width from the unwrapped text and the height from a wrapped document).
+     On 1280 x 720 a sentence of 150 characters is 1250 px wide in a 1124 px view (126 px hidden), 242 characters: 924 px hidden; on 1920 x 1080, 242 characters: 348 px hidden.
+     The label is also 176 to 233 px high where its one-line layout needs 149 px.
+     The shipped `welcome.yml` has short lines; a YAML `>` scalar in `welcome.yml`, `thanks.yml` or `ui.block_message` meets it.
+     Fix direction: wrap the label at the available width with a fixed width, and measure width and height from the same layout; a short text must keep its narrow, centered box.
+     Repro: `ui_shell_checks.py info_long`.
+   - **A16. A mapping for `content_area_size`, or a very large `window_size`, passes the load and raises when the first test screen is built, in a full experiment after welcome and consent.** [reproduced; re-run]
+     Where: `whispy/ui/base.py:368` (`_resolve_area_size` catches `TypeError, ValueError, IndexError`, not `KeyError`), `:334` (`_resolve_window_size` catches `TypeError, ValueError`, not `OverflowError`), `:237` (`bar.setRange(0, total)` outside its `try`).
+     Through `Staircase.from_config` and `whispy.run_staircase`: `content_area_size: {x: 75, y: 80}` gives `KeyError: 0`; `window_size: [.inf, 600]` and `[1e12, 600]` give `OverflowError`; `content_area_size: "wide"` and `window_size: "big"` fall back and run all 20 trials.
+     `build_progress_widget` with `total: 2**31` raises the same `OverflowError`.
+     Fix direction: catch `KeyError` and `OverflowError` in the two resolvers and clamp the pixel values before `resize()`; valid values must resolve to the same sizes.
+     Repro: `ui_shell_checks.py degenerate_real` and `ui_shell_checks.py degenerate`.
+   - **A17. A mistake in a questionnaire config stops the full experiment after the welcome screen, with the fullscreen host left open.** [reproduced; re-run for the raise and the open host; read only for the notebook cell order and for the `KeyError` of a removed `ui:` key]
+     Where: `whispy/ui/questionnaire.py:666` (`Unsupported question type`), the direct `self._ui_cfg[...]` reads (`:121`, `:131`, `:152`, `:202`); in `examples/full_experiment_*.ipynb` the consent cell runs after the cell that opens the host.
+     `type: singel_choice` with `parent=host`: `ValueError`, host visible `True`, `_allow_close` `False`; `host.close()` from a new cell closes it.
+     The rule "every cell that can fail on the config runs before the welcome cell" does not cover the questionnaire configs.
+     Fix direction: one package function that validates a questionnaire config (types, the indexed `ui:` keys), called in the setup cell before the host opens.
+     Repro: `questionnaire_checks.py`, section 3.
+   - **A18. A participant id made of digits is counted as a fallback number, the id `9999` makes every later save without an id fail, and a second experiment named `abx_2` moves the numbers of `abx`.** [reproduced; re-run for `save_results`; read only for `ResultsAutosaver` and for the notebook route]
+     Where: `whispy/utils/results.py:71` (the pattern in `_next_number`), called from `_resolve_results_path` (`:115`).
+     After a save with `participant_id="0412"` the next save without an id is `abx_0413_...` (expected `abx_0001_...`).
+     After `participant_id="9999"`, `save_results(df, "abx", d)` raises `ValueError: fallback index for 'abx' exceeded 4 digits`; in a building block that comes at the save cell, after the run.
+     `abx_2_0001_<timestamp>.csv` gives `abx_0003_...` for the first save of `abx`.
+     Four one-digit `pid_*` answers give such an id.
+     Fix direction: a stricter pattern (index, then exactly one timestamp `_\d{8}_\d{6}`, then an optional `_<n>`), or a marker for id files; existing file names must not change.
+     Repro: `results_checks.py`, sections 1 and 2.
+   - **A19. A mistyped number in `staircase:`, `experiment:` or `test:` gives a bare Python error that names no key, or is cut down without a message.** [reproduced; re-run]
+     Where: `whispy/staircase.py:126-153` (`int(...)` on every value), `:228` (`int(start_index)`), `whispy/screens.py:160` (`repetitions`), `:166` (`seed`), `:172` (`shuffle_trials`), `:315` (`n_choices`).
+     Two hunters met it (`staircase`, `io`).
+     `n_down:`, `max_trials:`, `start_index:` or `repetitions:` left empty: `TypeError: int() argument must be ... not 'NoneType'`; `max_trials: .inf`: `OverflowError`; `max_trials: many`, `repetitions: two`, `n_choices: three`: `ValueError: invalid literal for int()`; `test:` as a list: `AttributeError`; `seed: [1]`: `TypeError` from `random.py`.
+     Accepted and changed: `n_down: 2.9` is 2, `max_trials: 20.7` is 20, `repetitions: 2.9` is 2, `n_choices: 2.9` is 2, `step: true` is 1, `shuffle_trials: "false"` shuffles.
+     `reversals_for_threshold: 99` and `reversals_for_big_step: 99` are accepted with `max_reversals: 6`; with 8 in place of 4 the threshold moved in 934 of 1000 simulated runs, by 0.46 levels on average and 2.33 at most.
+     Fix direction: one helper that reads a whole number (not `bool`, not a fraction) or a boolean from a config block and raises `ValueError` with the key name; refuse `reversals_for_threshold > max_reversals`; the shipped configs must give the same screens.
+     Repro: `staircase_checks.py types`, `staircase_checks.py threshold`, and `io_checks.py`, sections C and D.
+   - **A20. A malformed `experiment:` block fails with a bare Python error that names no block, section or key, or is accepted without a message.** [reproduced; re-run]
+     Where: `whispy/experiment_scheduler.py:191-198` and `:229` (`_course`).
+     Block without `block_name`: `IndexError`; section without `test`: `KeyError: 'test'`; `test: 5`: `TypeError`; an empty `- section:`: `TypeError`; `test: abc` shuffled: `AxisError`, fixed order: accepted as 3 conditions `a`, `b`, `c`; `test: []`: the section is dropped with no message.
+     `max_conditions_per_gui=0`: `ZeroDivisionError`; `-1`: 0 screens for 8 conditions.
+     All fail or pass at load time, so no participant is affected.
+     Fix direction: validate the block once at the top of `_course` and raise one `ValueError` that names the block, the section and the key, as `abx_screens` does; `max_conditions_per_gui` must be an int of at least 1; valid configs must give the same schedule for the same seed.
+     Repro: `scheduler_checks.py degenerate`.
+   - **A21. A key left empty in YAML (`port:`, `stop_args:`, `stimuli:`, `OSCHandler:`, `ip:`, `output:`) gives a raw Python error or a wrong target in place of the default.** [reproduced; re-run]
+     Where: `whispy/interfaces/stimuli_handlers.py:197-204` (`.get(key, default)` returns `None` for a key that is present and empty), `whispy/interfaces/factory.py:60` and `whispy/utils/stimuli_checks.py:240` (`str(None)` becomes `'none'`).
+     `port:` gives `TypeError`; `stop_args:` gives `TypeError`; `stimuli:` and an empty `OSCHandler:` give `AttributeError`; `ip:` builds a handler with the target host `'None'`; `output:` gives `Unknown output backend 'none'`; `port: abc` gives a bare `ValueError` while `check_stimuli` says ready.
+     With `stimuli: {}` the handler builds with zero stimuli while `check_stimuli` reports a problem.
+     Fix direction: `None` means the default (as in `load_design`), a wrong type raises a `ValueError` that names the key, and `OSCHandler` refuses an empty `stimuli:`.
+     Repro: `audio_null_keys.py` and `audio_checks.py output_key`.
+   - **A22. A WAV with zero samples makes the pre-flight check crash with a NumPy error in place of a report.** [reproduced; re-run]
+     Where: `whispy/utils/stimuli_checks.py:94` (`np.max(np.abs(signal.time))`, outside the `try` at `:85-87`).
+     `check_stimuli(cfg, dir)` with `strict=False`, documented to return a bool, raises `ValueError: zero-size array to reduction operation maximum which has no identity`; `SoundDevice` raises the same text, which names neither the id nor the file.
+     It stops at load time.
+     Fix direction: report "id 's': empty.wav has no samples" as one problem line and go on with the next file.
+     Repro: `audio_checks.py empty`.
+   - **A23. A WAV cut off during copy passes the pre-flight check and plays as a shorter stimulus.** [reproduced; re-run]
+     Where: `whispy/utils/stimuli_checks.py:86` (`pf.io.read_audio`; the header's frame count is never compared with what was read).
+     A 1 s PCM_16 file cut to 50 % of its data loads as 22050 of 44100 samples, cut to 1 % as 441; `check_stimuli` returns `True` both times and the report line shows only rate and peak.
+     A file cut inside the header is refused correctly.
+     Fix direction: compare the frames read with `soundfile.info(path).frames` and report a mismatch; a duration in the report line would also show it.
+     Repro: `audio_checks.py empty`.
+   - **A24. A config with the same key twice loses the first block without a message.** [reproduced; re-run]
+     Where: `whispy/utils/config.py:37` (`yaml.safe_load` in `read_config`).
+     `ui:\n  a: 1\nui:\n  b: 2` loads as `{'ui': {'b': 2}}`, and the newer UIs then use their defaults for the lost keys.
+     Fix direction: a `SafeLoader` subclass whose mapping constructor raises on a duplicate key, with the key and the line.
+     Repro: `io_checks.py`, section F.
+   - **A25. The MUSHRA RT plots count one screen's reaction time one time per test stimulus.** [reproduced; re-run with hand-built long-form rows, not rows from the real UI]
+     Where: `whispy/utils/plotting.py:530` (`plot_mushra_rt_over_trials`, `rolling(window=window)` over the rows) and `:489` (`plot_mushra_rt_boxplot`, `group["rt"]`).
+     3 screens with 4 stimuli, `rt` 10, 20, 30 s, `window=2`: 12 points with y = 10,10,10,10,15,20,20,20,25,30,30,30; expected 3 points, 10, 15, 25.
+     Boxplot, 4 screens with `rt` 10, 20, 30, 100 s where the last has 1 stimulus: median drawn 20.0, median over the screens 25.0.
+     Fix direction: reduce the table to one row per screen (`block`, `section`, `trial_id`) before the RT statistics; the rating plots keep all rows.
+     Repro: `results_mushra_plots.py`, sections 2 and 3.
+   - **A26. A results CSV does not give back the stimulus ids: text ids that look like numbers change, different ids merge in the plots, and numeric ids sort as text.** [reproduced; re-run]
+     Where: `whispy/utils/plotting.py:37` and `whispy/utils/summaries.py:50` (`pd.read_csv` with no `dtype`), `summaries.py:139` (`astype(str)` before the sort).
+     Two hunters met it (`results` pass 2, `io`).
+     In memory `test` is `['01', '02', '1.0', '1e3']`; after `save_results` and `read_results` it is `[1.0, 2.0, 1.0, 1000.0]`, and `plot_mushra_mean_ratings` shows 3 stimuli in place of 4, with `01` and `1.0` as one point.
+     `scale_test_summary` orders the ids 1, 2, 10 as `['1', '10', '2']`, and the mean ratings plot orders `ref / 01, ref / 10, ref / 2`; the docstring says "sorted by name", so the values are correct and only the order surprises.
+     Fix direction: read the id columns (`test`, `reference`, `stimulus`, `a`, `b`, `x`, `correct`, `selected`) as text in the one CSV loader, and sort numerically when every id is a number; `rating` and `rt` stay numeric.
+     Repro: `results_mushra_plots.py`, sections 4 and 5, and `io_checks.py`, section B.
+   - **A27. The results file of an autosaver is a zero-byte file until the first trial, and the summaries and plots fail on it with a pandas error.** [reproduced; re-run]
+     Where: `whispy/utils/results.py:162` (`touch`) and `:166` (early return for an empty table); `whispy/utils/summaries.py:50` and `whispy/utils/plotting.py:37`.
+     `abx_summary(path)` and `plot_abx_rt_boxplot(path)` raise `EmptyDataError: No columns to parse from file`.
+     Read only: each aborted start also takes one fallback number.
+     Fix direction: a clear error in the one loader ("the results file is empty: the run stopped before the first trial"), or a reservation that does not use the final name; the reservation against a second autosaver must stay.
+     Repro: `results_checks.py`, section 4.
+   - **A28. `Plotting.save_plot` overwrites a plot saved with the same name in the same second.** [reproduced; re-run]
+     Where: `whispy/utils/plotting.py:96` (`save_plot`, a timestamp with seconds and no uniqueness check).
+     Three different figures saved with `name="staircase"`: 1 file on disk, 1 path returned 3 times.
+     Fix direction: the `_2`, `_3` rule of `save_results` (`_unique_path`); the first file keeps the name `<name>_<timestamp>.png`.
+     Repro: `results_checks.py`, section 3.
+   - **A29. YAML `Yes`/`No` options are shown and stored in lower case, and `required: 'false'` is required.** [reproduced; re-run; low]
+     Where: `whispy/ui/questionnaire.py:711` (`_as_option_text`) and the `bool(question_cfg.get("required"))` of the base question widget.
+     `options: [Yes, No, Maybe]` is shown as `['yes', 'no', 'Maybe']`.
+     `docs/USER_MANUAL.md` does not tell the researcher to quote such options.
+     Fix direction: show booleans as `Yes`/`No` or document the quoting; parse `required` strictly.
+     Repro: `questionnaire_checks.py`, section 6.
+
+   **Group B: needs the API, an unusual input or a second handler.**
+
+   - **B1. ABX results whose `correct_bool` is text, or is missing, are reported as 100 % correct.** [reproduced; re-run]
+     Where: `whispy/utils/summaries.py:91` (`fillna(False).astype(bool)`), `whispy/utils/plotting.py:52` (ABX fallback from `correct`) and `:45` (same fallback for the staircase kind, read only for N-AFC rows).
+     Two hunters met it (`results`, `io`).
+     A CSV with 1 correct trial of 4: `True/False`, `true/false` and `1/0` give 25.0 %; `WAHR/FALSCH` (a German spreadsheet) and `yes/no` give 100.0 %; cells `TRUE, FALSE, FALSE, no` give 4 of 4.
+     ABX rows with `correct` and no `correct_bool`, all 4 answered wrong: bar height 1.0.
+     Fix direction: map the column through an explicit table of accepted values and raise `ValueError` for any other; for ABX and N-AFC derive a missing column as `selected == correct` or raise; real boolean columns and missing values must give the same result as now.
+     Repro: `io_checks.py`, section A, and `results_checks.py`, sections 6 and 7.
+   - **B2. With a looping `SoundDevice` the N-AFC autoplay has no silence between the intervals.** [reproduced; re-run]
+     Where: `whispy/ui/n_afc.py:528` (`_on_autoplay_timeout`: the next timeout is `duration + autoplay_gap` and nothing stops the playback when the stimulus ends), `:502` (a looping handler is stopped only after the last interval).
+     3 intervals of 0.5 s, `autoplay_gap: 0.3`: with `loop=False` each timeout gives `stop`, `play(loop=False)`; with `loop=True` each gives `stop`, `play(loop=True)` and the next after 800 ms with no `stop` between, so the stimulus sounds for 800 ms.
+     The shipped N-AFC notebooks use `loop=False`; a notebook built from the MUSHRA one (`loop=True`) with `test.autoplay: true` meets it.
+     Fix direction: stop the handler when the stimulus ends during the run-through, or play the run-through without the loop; manual clicks and the `loop=False` timing must not move.
+     Repro: `audio_autoplay_loop.py`.
+   - **B3. A failing `stop()` or `play()` on a MUSHRA tile raises inside a Qt slot: in a kernel every tile switch prints a traceback, and in plain Python the process aborts.** [reproduced; re-run with an `excepthook`; the abort in plain Python was run by the hunter only]
+     Where: `whispy/ui/drag_and_drop_mushra.py:258` (`_on_tile_deactivated`, `stop` with no guard) and `:252` (`_on_tile_activated`, `play` with no guard; A7 shows its `KeyError`).
+     With a stub whose `stop` raises: 3 tiles and Continue give 3 tracebacks to the hook, and the trial is still released.
+     `tests/test_playback_stop.py::test_raising_stop_never_blocks_trial_end` does not cover this path.
+     Fix direction: route both calls through the swallow-errors helper of the trial end, with the `str(id)` retry the other UIs have; a working handler must still get `stop(stimulus_name)`.
+     Repro: `ui_trials_checks.py mushrastop-hook`; `ui_trials_checks.py mushrastop` aborts the process on purpose.
+   - **B4. A second `SoundDevice` with another sampling rate changes the playback speed of the first one.** [reproduced; re-run]
+     Where: `whispy/interfaces/stimuli_handlers.py:100` (`sd.default.samplerate`, a process-wide setting) and `:113` (`sd.play(...)` with no `samplerate=`).
+     Handler 1 at 44100 Hz, handler 2 at 48000 Hz: `h1.play('x')` then plays at 48000 Hz, speed x1.0884, 0.9187 s in place of 1.0000 s.
+     Needs two tests in one kernel with different rates.
+     Fix direction: pass `samplerate=self.sampling_rate` to `sd.play` and stop writing the global default.
+     Repro: `audio_checks.py rates`.
+   - **B5. `threshold()` returns the mean reversal index, not the mean level, when the levels are NumPy integers or `float32`.** [reproduced; re-run]
+     Where: `whispy/staircase.py:432` (`isinstance(v, (int, float))`).
+     Reversal levels 19, 20, 19, 20, 19, 20: a list of `int` and `np.float64` give 19.5; `np.arange(10, 21)` and `np.float32` give 9.5.
+     Not through YAML, which gives plain numbers.
+     Fix direction: test with `numbers.Real`, exclude `bool` and `np.bool_`, return a plain `float`.
+     Repro: `staircase_checks.py numpy`.
+   - **B6. The documented `build_screen=None` loop cannot record a trial.** [reproduced; re-run]
+     Where: `whispy/staircase.py:281` (`next_screen` sets the timer, then raises `ValueError` without a `build_screen`), `:312` (`update` reads `_start_time`, which `__init__` never sets).
+     `Staircase([1, 2, 3, 4]).update(True)` gives `AttributeError: 'Staircase' object has no attribute '_start_time'`; 0 trials recorded.
+     Fix direction: start the timer in `__init__` and again at the end of each `update()`; `next_screen()` keeps restarting it.
+     Repro: `staircase_checks.py none`.
+   - **B7. A `run_trial` that returns nothing is recorded as a wrong answer on every trial, and one that returns a non-empty string as correct.** [reproduced; re-run]
+     Where: `whispy/staircase.py:314` (`correct = bool(correct)`).
+     Returning `None`: 20 trials, 20 recorded as wrong; returning the string `'False'`: 20 of 20 recorded as correct.
+     The other three run functions check the hook's return type.
+     Fix direction: `update()` raises `TypeError` unless the value is a `bool` or `numpy.bool_`.
+     Repro: `staircase_checks.py returns`.
+   - **B8. `participant_id_from_consent` builds an id from a blank field after a CSV round trip, and from float text for numeric fields.** [reproduced; re-run]
+     Where: `whispy/utils/results.py:36` (`participant_id_from_consent`).
+     Blank `pid_4` and three fields `A`: `None` in memory, `AAAnan` after `to_csv` and `read_csv`.
+     Four numeric fields, each typed `7`: `7.07.07.07.0`.
+     The shipped notebooks call it on the in-memory frame with text fields.
+     Fix direction: treat NaN as blank and format an integral float without `.0`.
+     Repro: `questionnaire_checks.py`, section 4.
+   - **B9. `plot_abx_accuracy_by_section` fails on results without `section_name`, where `abx_summary` gives the `overall` row.** [reproduced; re-run]
+     Where: `whispy/utils/plotting.py:388-392`.
+     The summary returns n=2, 50.0 %, CI 9.5 to 90.5; the plot raises `KeyError: 'section_name'`.
+     Fix direction: draw one `overall` bar, or raise the `ValueError` used for `correct_bool`.
+     Repro: `results_checks.py`, section 5.
+   - **B10. `plot_mushra_summary_distribution` with `ax=` draws only the first attribute and drops the others without a message.** [reproduced; re-run]
+     Where: `whispy/utils/plotting.py:701` (`axes = [ax]`) and the `zip(axes, attribute_groups)` loop below it.
+     2 attributes (`quality`, `width`): one subplot, title `... (Attribute: quality)`.
+     Fix direction: refuse `ax=` with more than one attribute, or accept a sequence of axes.
+     Repro: `results_mushra_plots.py`, section 1.
+   - **B11. `SoundDevice(cfg_dict, ...)` writes the loaded signals into the caller's config dict.** [reproduced; re-run]
+     Where: `whispy/interfaces/stimuli_handlers.py:96`.
+     After the call each entry has the keys `['file', 'signal']`, and `yaml.safe_dump(cfg)` raises `RepresenterError`.
+     The shipped notebooks pass the path, not the dict.
+     Fix direction: keep the signals in the handler's own mapping; `NAFC._stimulus_duration` appears to read the loaded signal from the handler (not checked), so that access must keep working.
+     Repro: `audio_checks.py mutate`.
+   - **B12. A system clock that is set back during a trial gives a negative `rt`.** [reproduced; re-run with a simulated clock]
+     Where: `whispy/staircase.py:281` and `:312`, `whispy/ui/n_afc.py:182`, `abx.py:155`, `scale_testing.py:227` (`time.time()`).
+     With the clock one hour behind before `update()`: `rt` -3600.0 s.
+     Fix direction: `time.monotonic()` for every `rt` in the package.
+     Repro: `staircase_checks.py clock`.
+   - **B13. The N-AFC autoplay gives every stimulus of a handler that is not a `SoundDevice` 1 s, so longer OSC stimuli overlap.** [read only]
+     Where: `whispy/ui/n_afc.py:482-494` (`_stimulus_duration` returns `1.0`).
+     A 3 s OSC stimulus gets its next `play` message after `1.0 + autoplay_gap` seconds.
+     No config key gives the duration, and `docs/USER_MANUAL.md` does not name the 1 s fallback.
+     Fix direction: an optional `duration` per stimulus under `OSCHandler.stimuli`, read by `_stimulus_duration`, with the 1 s default.
+     Repro: none.
+   - **B14. An ABX screen whose `x` is neither `a` nor `b` is scored with `correct = "B"` and no warning.** [read only]
+     Where: `whispy/ui/abx.py:246` (`correct = "A" if x == a else "B"`).
+     `abx_screens` always draws `x` from the pair, so only a hand-built screen meets it.
+     Fix direction: fall back to a drawn `x`, or raise when the screen is built.
+     Repro: none.
+
+   **Group C: the tests, where the harm is a wrong verdict.**
+   Each entry is a deliberate one-line break of `whispy/` that all 548 tests pass.
+
+   - **C1. No test covers `Questionnaire`: the required-answer gate, `depends_on` and the `None` answer of a hidden question can all break.** [reproduced; re-run]
+     Where: `whispy/ui/questionnaire.py:302-306` (`get_missing_required_labels`), `:371` (`is_active`), `:172` (`get_results`); `tests/` names `Questionnaire` only in `test_experiment_host.py`.
+     5 breaks pass: the gate off; `is_active()` dropped from the gate; `is_active()` always `True`; a hidden question keeps its answer; the `depends_on` values ignored.
+     Fix direction: a `tests/test_questionnaire.py` with an inline questionnaire, driven headless, that asserts the gate, the hidden-and-required case and the result rows.
+     Repro: `tests_mutate.py 0 1 2 12 13`.
+   - **C2. Three gates can lose one half and the suite passes: ABX without X played, ScaleTest without the stimulus played, MUSHRA without every tile activated.** [reproduced; re-run]
+     Where: `whispy/ui/abx.py:568` (`_all_played`), `whispy/ui/scale_testing.py:868-870` (`_all_complete`), `whispy/ui/drag_and_drop_mushra.py:326` (`_on_continue_clicked`).
+     Breaks 4, 7 and 9 pass; the ABX gate fully off (3) is caught.
+     Fix direction: one test per missing part (play two of three, submit, assert the trial is still open), for each of the three UIs.
+     Repro: `tests_mutate.py 4 7 9`.
+   - **C3. N-AFC can stop shuffling its buttons, and the suite passes.** [reproduced; re-run]
+     Where: `whispy/ui/n_afc.py:258` (`random.shuffle(choices)`).
+     Without the shuffle the correct interval is always at the same position, for every staircase participant.
+     Fix direction: a test that builds the same screen many times and asserts that the correct id appears at more than one position, and that `choices` in the results is the shown order.
+     Repro: `tests_mutate.py 28`.
+   - **C4. `run_staircase` can leave the window open after a kernel interrupt, and the suite passes.** [reproduced; re-run]
+     Where: `whispy/runners.py:418` (`except BaseException` changed to `except Exception`); the same change in `_run_screens` (`:126`) is caught.
+     Fix direction: the `KeyboardInterrupt` test of `tests/test_runners.py` parametrized over `run_staircase`, with and without `parent`.
+     Repro: `tests_mutate.py 18`.
+   - **C5. The suite cannot fail on the close guard, the monitor selection, the blocking loop or the popup life cycle: 11 of 12 breaks of the shell pass.** [reproduced; re-run]
+     Where: `tests/test_experiment_host.py:141` (`test_resolve_screen_is_failsafe` asserts only the fallback), `tests/test_runners.py` (replaces `wait_until_closed`, so the real loop never runs); no test uses `_allow_close` as a guard, `closeEvent`, `_orphaned_windows` or a second screen.
+     Passing breaks: close guard removed; a visible host no longer keeps its screen; `closeEvent` does not quit the child loop; `screen: <index>` and `screen: <name>` return primary; window not moved to the target screen; host close button not disabled; `unblock()` does nothing; `wait_until_closed()` never blocks; popup not kept in `_orphaned_windows`; popup Continue does not close the popup.
+     Fix direction: headless tests with two simulated screens (`QT_QPA_PLATFORM=offscreen:configfile=...`, as `ui_shell_checks.py` does), a test of the real `wait_until_closed` released by a timer, and tests of the guard and the popup.
+     Repro: `ui_shell_mutate.py` (about 1 minute).
+   - **C6. `SoundDevice.play` and `stop` have no test: four breaks of them pass.** [reproduced; re-run]
+     Where: `tests/test_stimuli_handlers.py:80` (`test_loop_reaches_the_sounddevice` asserts only the attribute `handler.loop`); code under test `whispy/interfaces/stimuli_handlers.py:100`, `:112`, `:113`, `:128`.
+     Passing breaks: `play` ignores `loop`; `play` and `stop` never call `sd.stop()`; `sd.default.samplerate` never set; `play` passes `time` in place of `time.T`.
+     Backlog item 4 was closed for handler loading, which holds.
+     Fix direction: tests that replace `sounddevice.play` and `stop` with recorders and assert the array shape, the `loop` flag, the sampling rate and the stops.
+     Repro: `audio_mutants.sh`.
+   - **C7. The suite does not check the staircase `rt`, 4 of the 6 constructor validations, or the default simulated listener.** [reproduced; re-run]
+     Where: `tests/test_staircase.py`, `tests/test_runners.py`.
+     8 of 26 breaks of `whispy/staircase.py` pass: `rt` always 0; the `rt` timer started once only; the default listener of `simulate_staircase` at 0.98 for every level; no validation of `step`, of `big_step`, of `max_reversals` and `max_trials`, of `reversals_for_threshold`; empty `levels` accepted.
+     The step, reversal, stop, clamp, threshold and progress breaks are all caught, so backlog item 1 holds.
+     Fix direction: a test that fakes `time.time` and asserts `rt` per trial; one parametrized test over the invalid constructor values; a value test of the default `p_correct`.
+     Repro: `staircase_mutate.py` (about 2 minutes).
+   - **C8. No test notices when the conditions of a 2-condition section are no longer shuffled, or when an unseeded schedule is the same on every run.** [reproduced; re-run]
+     Where: `tests/test_experiment_scheduler.py:163` (`test_each_level_is_really_randomized` uses a 3-condition section only); code under test `whispy/experiment_scheduler.py:194` and `:157`.
+     `n_conditions > 1` changed to `> 2`: 548 passed, and every section of the shipped MUSHRA config has exactly 2 conditions.
+     `random_seed = int(time.time())` changed to `random_seed = 0`: 548 passed.
+     Fix direction: a test that a 2-condition section comes out in both orders over some seeds, and a test that two unseeded schedules with `time.time` patched to two values differ.
+     Repro: apply either edit in a clean worktree, then `conda run -n whispy python -m pytest -q`.
+   - **C9. Three documented defaults can change and the suite passes: the ABX shuffle, the ABX seed, and the 3 intervals of `staircase_screen`.** [reproduced; re-run]
+     Where: `whispy/screens.py:172` (`shuffle_trials` default), `:166` (`seed` default), `:315` (`n_choices` default 3 changed to 2, which moves the chance level from 1/3 to 1/2).
+     Fix direction: tests with configs that leave the keys out.
+     Repro: `tests_mutate.py 21 22` and `tests_mutate_2.py 11`.
+   - **C10. Two result columns can hold a wrong value and the suite passes: the MUSHRA `rt` and the ScaleTest `scale_max`.** [reproduced; re-run]
+     Where: `whispy/ui/drag_and_drop_mushra.py:379` (`row["rt"]` set to `None`), `whispy/ui/scale_testing.py:1019` (`scale_max` given `spec.minimum`).
+     Not checked: `scale_min`, `scale_type`, `interaction_method`, `prompt`.
+     Fix direction: the result tests assert every column that `CLAUDE.md` lists, with a question whose minimum and maximum differ.
+     Repro: `tests_mutate.py 10` and `tests_mutate_2.py 3`.
+   - **C11. The ABX accuracy plot can draw any interval, and the suite passes.** [reproduced; re-run]
+     Where: `whispy/utils/plotting.py:398` (`wilson_interval(p, n, ci)` replaced by `0.0, 1.0`).
+     Fix direction: with `ax=`, read the error bar ends from the axes and compare them with `abx_summary` for the same data.
+     Repro: `tests_mutate.py 27`.
+   - **C12. The conversion of the MUSHRA `reference` to a plain value has no test that can fail.** [reproduced; re-run]
+     Where: `whispy/screens.py:96` (`screen['reference'] = _plain(scheduled['reference'])`); `tests/test_screens.py:319` asserts the type and passes without the line.
+     Fix direction: a test that gives `mushra_screens` a NumPy scalar reference and asserts a plain value.
+     Repro: `tests_mutate_2.py 7`.
+   - **C13. `tests/test_notebooks.py` only refuses the word `host` above the welcome cell, so a window opened there another way passes.** [read only]
+     Where: `tests/test_notebooks.py:68` (`assert "host" not in cell`).
+     A cell with `InfoWindow("Please wait")` above the welcome cell has no `host` and is none of the four checked calls.
+     Fix direction: also refuse the window classes and the run functions (`InfoWindow(`, `Questionnaire(`, `ExperimentHost(`, `run_`) in those cells.
+     Repro: none.
+
+   One fix per branch.
+   Strike an entry through here when it closes, with the branch and the date.
+   A fix takes its test into the project's suite; the repro programs stay where they are.
