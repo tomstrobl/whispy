@@ -30,7 +30,9 @@ SoundDevice:
   hard_b: { file: hard_b.wav }
 
 # Used when `output: osc` instead: one OSC message per stimulus id (sent via
-# UDP, no server/receiving side). `args` is optional. `stop_address` is sent
+# UDP, no server/receiving side). Each `address` starts with "/". `args`
+# (and `stop_args`) is optional: a list such as [1, left], or one value,
+# which is sent as one argument. `stop_address` is sent
 # on `.stop()`; omit it if your receiver has no "stop" concept.
 OSCHandler:
   ip: "127.0.0.1"

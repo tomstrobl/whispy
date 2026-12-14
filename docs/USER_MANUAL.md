@@ -254,7 +254,11 @@ Run the setup cell after any change to your stimuli, *before* seating a
 participant.
 With `output: osc` there are no files to check; it then checks that every id
 used in the trial plan has an entry with an `address` under
-`OSCHandler.stimuli:`.
+`OSCHandler.stimuli:`, that every `address` (and `stop_address`) starts with
+`/`, and that `args` and `stop_args` are a list such as `[1, left]` or one
+value, which is sent as one argument (`args: left` sends `left`, not its
+letters).
+`OSCHandler` applies the same rules when it is built.
 
 ## 9. Running a real experiment with participants
 
