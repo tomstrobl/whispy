@@ -372,7 +372,8 @@ Numbers are never reused. Closed items are struck through; long ones move to `cl
      Passing breaks: close guard removed; a visible host no longer keeps its screen; `closeEvent` does not quit the child loop; `screen: <index>` and `screen: <name>` return primary; window not moved to the target screen; host close button not disabled; `unblock()` does nothing; `wait_until_closed()` never blocks; popup not kept in `_orphaned_windows`; popup Continue does not close the popup.
      Fix direction: headless tests with two simulated screens (`QT_QPA_PLATFORM=offscreen:configfile=...`, as `ui_shell_checks.py` does), a test of the real `wait_until_closed` released by a timer, and tests of the guard and the popup.
      Repro: `ui_shell_mutate.py` (about 1 minute).
-   - **C6. `SoundDevice.play` and `stop` have no test: four breaks of them pass.** [reproduced; re-run]
+   - ~~**C6. `SoundDevice.play` and `stop` have no test: four breaks of them pass.**~~ **DONE** (branch `night/sounddevice-play-stop-tests`, 2026-12-14)
+     Closed: `tests/test_sounddevice_playback.py` records `sounddevice.play` and `stop` and asserts the array shape, the `loop` flag and the stops; `audio_mutants.sh` M1, M2 and M4 now fail. The sampling-rate break (M3) is left to B4, whose fix passes `samplerate=` to `sd.play` and tests it.
      Where: `tests/test_stimuli_handlers.py:80` (`test_loop_reaches_the_sounddevice` asserts only the attribute `handler.loop`); code under test `whispy/interfaces/stimuli_handlers.py:100`, `:112`, `:113`, `:128`.
      Passing breaks: `play` ignores `loop`; `play` and `stop` never call `sd.stop()`; `sd.default.samplerate` never set; `play` passes `time` in place of `time.T`.
      Backlog item 4 was closed for handler loading, which holds.
