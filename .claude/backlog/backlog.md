@@ -122,7 +122,7 @@ Numbers are never reused. Closed items are struck through; long ones move to `cl
      Read only: the dependent row is then saved with `answer: None`, and a `required: true` dependent is skipped by the gate.
      Fix direction: compare numbers as numbers when the controller's answer is numeric; the text comparison for the choice types stays case-insensitive.
      Repro: `questionnaire_checks.py`, section 2.
-   - **A10. With descriptive level names `plot_staircase` draws the levels in the order they were first presented, and the threshold line sits on the wrong level.** [reproduced; re-run]
+   - ~~**A10. With descriptive level names `plot_staircase` draws the levels in the order they were first presented, and the threshold line sits on the wrong level.**~~ **DONE** (branch `night/staircase-plot-named-levels`, 2026-12-14) [reproduced; re-run]
      Where: `whispy/utils/plotting.py:303` (the `level` column becomes a matplotlib category axis), `:317` (`ax.axhline(threshold)` puts the mean reversal index on that axis).
      Both staircase notebooks call `plotting.plot_staircase(results, threshold=staircase.threshold())`, and `CLAUDE.md` says that real configs should use descriptive ids.
      Levels `diff_1dB, diff_2dB, diff_4dB, diff_8dB`, `start_index=2`: the y axis from bottom to top is `diff_4dB, diff_2dB, diff_1dB, diff_8dB`.
