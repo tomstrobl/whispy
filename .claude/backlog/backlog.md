@@ -300,7 +300,8 @@ Numbers are never reused. Closed items are struck through; long ones move to `cl
      The other three run functions check the hook's return type.
      Fix direction: `update()` raises `TypeError` unless the value is a `bool` or `numpy.bool_`.
      Repro: `staircase_checks.py returns`.
-   - **B8. `participant_id_from_consent` builds an id from a blank field after a CSV round trip, and from float text for numeric fields.** [reproduced; re-run]
+   - ~~**B8. `participant_id_from_consent` builds an id from a blank field after a CSV round trip, and from float text for numeric fields.**~~ **DONE** (branch `night/consent-id-after-csv`, 2026-12-14) [reproduced; re-run]
+     Fixed: NaN counts as blank and an integral float is written as an integer; section 4 now gives `7777` and `None`.
      Where: `whispy/utils/results.py:36` (`participant_id_from_consent`).
      Blank `pid_4` and three fields `A`: `None` in memory, `AAAnan` after `to_csv` and `read_csv`.
      Four numeric fields, each typed `7`: `7.07.07.07.0`.
