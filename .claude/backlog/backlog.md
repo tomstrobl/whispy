@@ -155,7 +155,7 @@ Numbers are never reused. Closed items are struck through; long ones move to `cl
      With `ui: screen: right` in the staircase config the host is on "right" at (1922, 2, 1280 x 720) and the popup opens on "left" at (701, 466, 517 x 148): 0 px of it is inside the test window, so the participant sees a submit that does nothing.
      Fix direction: give the popup the screen of the window that opens it; a popup opened with no test window must still follow `design.yml`.
      Repro: `ui_shell_checks.py popup_screen`.
-   - **A15. An info screen does not wrap a long sentence: its end is cut off at the right and needs a horizontal scroll.** [reproduced; re-run; how it looks needs a person]
+   - ~~**A15. An info screen does not wrap a long sentence: its end is cut off at the right and needs a horizontal scroll.**~~ **DONE** (branch `night/info-window-wraps-long-text`, 2026-12-14; 0 px hidden in every `info_long` case, a person still has to look) [reproduced; re-run; how it looks needs a person]
      Where: `whispy/ui/info_window.py:133` (`setWordWrap(False)`), `:195` (`_resize_to_content` caps the visible width and leaves the label at its one-line width), `:238` (`_measure_markdown` takes the width from the unwrapped text and the height from a wrapped document).
      On 1280 x 720 a sentence of 150 characters is 1250 px wide in a 1124 px view (126 px hidden), 242 characters: 924 px hidden; on 1920 x 1080, 242 characters: 348 px hidden.
      The label is also 176 to 233 px high where its one-line layout needs 149 px.
