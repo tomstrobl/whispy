@@ -213,7 +213,8 @@ Numbers are never reused. Closed items are struck through; long ones move to `cl
      It stops at load time.
      Fix direction: report "id 's': empty.wav has no samples" as one problem line and go on with the next file.
      Repro: `audio_checks.py empty`.
-   - **A23. A WAV cut off during copy passes the pre-flight check and plays as a shorter stimulus.** [reproduced; re-run]
+   - ~~**A23. A WAV cut off during copy passes the pre-flight check and plays as a shorter stimulus.**~~ **DONE** (branch `night/stimuli-check-truncated-wav`, 2026-12-14) [reproduced; re-run]
+     Closed: `soundfile.info().frames` follows the frames present, not the header, so `_wav_header_frames` reads the RIFF `data` chunk size; a shorter file is reported as "id 's': trunc.wav is cut off: it holds 22050 of the 44100 samples its header declares (0.500 s of 1.000 s)", the report line says `<-- CUT OFF` and every line shows the duration; `check_stimuli` returns `False` and `SoundDevice` lists it in its one `ValueError`. Tests in `tests/test_stimuli_checks.py`.
      Where: `whispy/utils/stimuli_checks.py:86` (`pf.io.read_audio`; the header's frame count is never compared with what was read).
      A 1 s PCM_16 file cut to 50 % of its data loads as 22050 of 44100 samples, cut to 1 % as 441; `check_stimuli` returns `True` both times and the report line shows only rate and peak.
      A file cut inside the header is refused correctly.
