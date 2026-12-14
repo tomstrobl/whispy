@@ -400,7 +400,7 @@ Numbers are never reused. Closed items are struck through; long ones move to `cl
      Not checked: `scale_min`, `scale_type`, `interaction_method`, `prompt`.
      Fix direction: the result tests assert every column that `CLAUDE.md` lists, with a question whose minimum and maximum differ.
      Repro: `tests_mutate.py 10` and `tests_mutate_2.py 3`.
-   - **C11. The ABX accuracy plot can draw any interval, and the suite passes.** [reproduced; re-run]
+   - ~~**C11. The ABX accuracy plot can draw any interval, and the suite passes.**~~ **DONE** (branch `night/abx-plot-interval-test`, 2026-12-14): `tests/test_abx_plot_interval.py`; `tests_mutate.py 27` is now KILLED. [reproduced; re-run]
      Where: `whispy/utils/plotting.py:398` (`wilson_interval(p, n, ci)` replaced by `0.0, 1.0`).
      Fix direction: with `ax=`, read the error bar ends from the axes and compare them with `abx_summary` for the same data.
      Repro: `tests_mutate.py 27`.
