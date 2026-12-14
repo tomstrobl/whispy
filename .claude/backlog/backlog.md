@@ -39,10 +39,8 @@ Numbers are never reused. Closed items are struck through; long ones move to `cl
    Closed 2026-12-14 on `nafc-fits-fullscreen`: the top offset (`content_top_share` of the free height) and the 24 px drop of the progress bar were computed independently, so with a share above about 0.87 they took more than the free height. `_BaseUIWindow._resolve_vertical_offsets()` now gives both, and the drop takes only what the top offset leaves; `NAFC`, `ABX` and `ScaleTest` use it. The repro prints a content minimum height of 1080 and `fullscreen: True`; on simulated 800 x 800, 1280 x 720 and 1366 x 768 screens N-AFC and `ScaleTest` now fit exactly. `tests/test_fullscreen_fit.py` holds the rule and the fit of the three UIs. Not checked on a real monitor, and the owner judged on 2026-12-14 that the problem is too small to need it: the 5 px show only where nothing reserves screen space (no menu bar, Dock, taskbar or panel) and the screen height is below about 1340 px. On macOS with a visible menu bar the fullscreen window is taller than the layout height (1169 against 1130 px on the built-in display), so the 5 px never showed there, before or after the fix.
    Repro: `.claude/backlog/repro/item-10/nafc_fullscreen_height.py`, run from the repo root with `conda run -n whispy python`.
 
-11. **A fullscreen test window is laid out for the screen's available height, not for the height it really has.**
-   Source: session fixing item 10, 2026-12-14, comparing the real monitors of the development Mac with the sizes the UIs use.
-   `_BaseUIWindow._resolve_window_size()` takes the fullscreen size from `_target_screen_size()`, which returns `availableGeometry()` (the screen without menu bar, Dock or taskbar), and the window is then shown with `showFullScreen()`, which covers the whole screen. On the built-in display of the development Mac that is 1800 x 1130 for the layout and 1800 x 1169 for the window; on the external monitor 3008 x 1662 and 3008 x 1692. `NAFC`, `ABX` and `ScaleTest` take `content_area_size`, `content_top_share` and the font and button scale from the smaller height, so the content is about 3 % smaller than configured and the extra height all goes below the content. Read from the code and the two screen sizes; not measured in a real fullscreen window, and only a person can say whether it is visible.
-   Done when: for `window_size: fullscreen` the layout height equals the height of the fullscreen window on the target screen, a headless test holds that with a screen whose available height is smaller than its height, and a person has looked at one test screen on macOS.
+11. ~~**A fullscreen test window is laid out for the screen's available height, not for the height it really has.**~~
+   Dropped 2026-12-14 by the owner, with no change to the code: the effect is too small to work on. For `window_size: fullscreen` the layout takes its size from `availableGeometry()` and the window covers the whole screen, so on macOS the content is about 3 % smaller than configured (1130 against 1169 px on the built-in display of the development Mac).
 
 12. **Bug hunt 2026-12-14 (branch `bug-hunt-2026-12-14`, base `02b3d70`): 56 entries in 3 groups; a fixed one is struck through.**
    Source: bug hunt 2026-12-14-1418.
@@ -56,6 +54,7 @@ Numbers are never reused. Closed items are struck through; long ones move to `cl
    A program started as a file can import `whispy` from the editable install: set `PYTHONPATH` to the root of the checkout you want to test.
    The four mutation programs (`tests_mutate.py`, `tests_mutate_2.py`, `staircase_mutate.py`, `ui_shell_mutate.py`) and `audio_mutants.sh` edit files under `whispy/` and restore them: run them only in a clean worktree, never in a checkout with uncommitted work.
    Line numbers are those of `02b3d70`.
+   Review 2026-12-14: 44 entries are kept and 12 are dropped. The owner set the rule (drop an entry where the code a fix needs would cost more readability than the bug costs) and an agent applied it. A dropped entry is struck through with its reason.
 
    **Group A: a participant or a researcher can meet it through the notebooks and the YAML.**
 
@@ -102,6 +101,7 @@ Numbers are never reused. Closed items are struck through; long ones move to `cl
      Fix direction: on the error path end the current trial (cancel timers, stop playback, remove the key filter), for example by letting the host's close end the UI that owns its central widget; `error.partial_results` and the re-raise must not change.
      Repro: `ui_trials_checks.py interrupt`.
    - **A7. A section that mixes number ids and name ids (`test: [2, 3, anchor]`) plays nothing for the number ids when the conditions are shuffled, which is the default, and the pre-flight check says "All good".** [reproduced; re-run]
+     Rank: low, by the owner's review of 2026-12-14; the fix changes the order that a given seed gives.
      Where: `whispy/experiment_scheduler.py:195` (`rng.permutation(conditions)` gives the list one NumPy dtype), `whispy/screens.py:39` (`_plain` keeps the wrong type), `whispy/ui/drag_and_drop_mushra.py:252` (no retry), `whispy/screens.py:263-265` (the `per_stimulus_questions` lookup).
      With the shipped MUSHRA config, stimulus 4 renamed to `anchor`: fixed order 0 of 4 tiles fail; default order 2 of 4 tiles raise `KeyError: '2'` and `KeyError: '3'` and play nothing, and the results hold `'2'`, `'3'` as text.
      Scale testing: 2 of 3 screens get the common `questions:` and not their own, with no error.
@@ -180,7 +180,8 @@ Numbers are never reused. Closed items are struck through; long ones move to `cl
      Four one-digit `pid_*` answers give such an id.
      Fix direction: a stricter pattern (index, then exactly one timestamp `_\d{8}_\d{6}`, then an optional `_<n>`), or a marker for id files; existing file names must not change.
      Repro: `results_checks.py`, sections 1 and 2.
-   - **A19. A mistyped number in `staircase:`, `experiment:` or `test:` gives a bare Python error that names no key, or is cut down without a message.** [reproduced; re-run]
+   - ~~**A19. A mistyped number in `staircase:`, `experiment:` or `test:` gives a bare Python error that names no key, or is cut down without a message.**~~ [reproduced; re-run]
+     Dropped 2026-12-14 in the owner's review: the fix is a typed reader for every number key in three config blocks; every case already fails at load time, before a participant is seated, and the silent cases need a fraction or a quoted boolean in the YAML.
      Where: `whispy/staircase.py:126-153` (`int(...)` on every value), `:228` (`int(start_index)`), `whispy/screens.py:160` (`repetitions`), `:166` (`seed`), `:172` (`shuffle_trials`), `:315` (`n_choices`).
      Two hunters met it (`staircase`, `io`).
      `n_down:`, `max_trials:`, `start_index:` or `repetitions:` left empty: `TypeError: int() argument must be ... not 'NoneType'`; `max_trials: .inf`: `OverflowError`; `max_trials: many`, `repetitions: two`, `n_choices: three`: `ValueError: invalid literal for int()`; `test:` as a list: `AttributeError`; `seed: [1]`: `TypeError` from `random.py`.
@@ -188,14 +189,16 @@ Numbers are never reused. Closed items are struck through; long ones move to `cl
      `reversals_for_threshold: 99` and `reversals_for_big_step: 99` are accepted with `max_reversals: 6`; with 8 in place of 4 the threshold moved in 934 of 1000 simulated runs, by 0.46 levels on average and 2.33 at most.
      Fix direction: one helper that reads a whole number (not `bool`, not a fraction) or a boolean from a config block and raises `ValueError` with the key name; refuse `reversals_for_threshold > max_reversals`; the shipped configs must give the same screens.
      Repro: `staircase_checks.py types`, `staircase_checks.py threshold`, and `io_checks.py`, sections C and D.
-   - **A20. A malformed `experiment:` block fails with a bare Python error that names no block, section or key, or is accepted without a message.** [reproduced; re-run]
+   - ~~**A20. A malformed `experiment:` block fails with a bare Python error that names no block, section or key, or is accepted without a message.**~~ [reproduced; re-run]
+     Dropped 2026-12-14 in the owner's review: the fix is a validation layer over the whole `experiment:` block; every error case already stops at load time, and the silent cases (`test: []`, a negative `max_conditions_per_gui`) are deliberate misuse.
      Where: `whispy/experiment_scheduler.py:191-198` and `:229` (`_course`).
      Block without `block_name`: `IndexError`; section without `test`: `KeyError: 'test'`; `test: 5`: `TypeError`; an empty `- section:`: `TypeError`; `test: abc` shuffled: `AxisError`, fixed order: accepted as 3 conditions `a`, `b`, `c`; `test: []`: the section is dropped with no message.
      `max_conditions_per_gui=0`: `ZeroDivisionError`; `-1`: 0 screens for 8 conditions.
      All fail or pass at load time, so no participant is affected.
      Fix direction: validate the block once at the top of `_course` and raise one `ValueError` that names the block, the section and the key, as `abx_screens` does; `max_conditions_per_gui` must be an int of at least 1; valid configs must give the same schedule for the same seed.
      Repro: `scheduler_checks.py degenerate`.
-   - **A21. A key left empty in YAML (`port:`, `stop_args:`, `stimuli:`, `OSCHandler:`, `ip:`, `output:`) gives a raw Python error or a wrong target in place of the default.** [reproduced; re-run]
+   - ~~**A21. A key left empty in YAML (`port:`, `stop_args:`, `stimuli:`, `OSCHandler:`, `ip:`, `output:`) gives a raw Python error or a wrong target in place of the default.**~~ [reproduced; re-run]
+     Dropped 2026-12-14 in the owner's review: the fix is `None` handling for every key of the `OSCHandler:` block; all but `ip:` stop at load time, and an empty key is a rare edit.
      Where: `whispy/interfaces/stimuli_handlers.py:197-204` (`.get(key, default)` returns `None` for a key that is present and empty), `whispy/interfaces/factory.py:60` and `whispy/utils/stimuli_checks.py:240` (`str(None)` becomes `'none'`).
      `port:` gives `TypeError`; `stop_args:` gives `TypeError`; `stimuli:` and an empty `OSCHandler:` give `AttributeError`; `ip:` builds a handler with the target host `'None'`; `output:` gives `Unknown output backend 'none'`; `port: abc` gives a bare `ValueError` while `check_stimuli` says ready.
      With `stimuli: {}` the handler builds with zero stimuli while `check_stimuli` reports a problem.
@@ -242,7 +245,8 @@ Numbers are never reused. Closed items are struck through; long ones move to `cl
      Three different figures saved with `name="staircase"`: 1 file on disk, 1 path returned 3 times.
      Fix direction: the `_2`, `_3` rule of `save_results` (`_unique_path`); the first file keeps the name `<name>_<timestamp>.png`.
      Repro: `results_checks.py`, section 3.
-   - **A29. YAML `Yes`/`No` options are shown and stored in lower case, and `required: 'false'` is required.** [reproduced; re-run; low]
+   - ~~**A29. YAML `Yes`/`No` options are shown and stored in lower case, and `required: 'false'` is required.**~~ [reproduced; re-run; low]
+     Dropped 2026-12-14 in the owner's review: YAML reads `Yes` as a boolean by its own rules, and a quoted option avoids it; code that undoes YAML's typing would surprise more than it helps.
      Where: `whispy/ui/questionnaire.py:711` (`_as_option_text`) and the `bool(question_cfg.get("required"))` of the base question widget.
      `options: [Yes, No, Maybe]` is shown as `['yes', 'no', 'Maybe']`.
      `docs/USER_MANUAL.md` does not tell the researcher to quote such options.
@@ -258,7 +262,8 @@ Numbers are never reused. Closed items are struck through; long ones move to `cl
      ABX rows with `correct` and no `correct_bool`, all 4 answered wrong: bar height 1.0.
      Fix direction: map the column through an explicit table of accepted values and raise `ValueError` for any other; for ABX and N-AFC derive a missing column as `selected == correct` or raise; real boolean columns and missing values must give the same result as now.
      Repro: `io_checks.py`, section A, and `results_checks.py`, sections 6 and 7.
-   - **B2. With a looping `SoundDevice` the N-AFC autoplay has no silence between the intervals.** [reproduced; re-run]
+   - ~~**B2. With a looping `SoundDevice` the N-AFC autoplay has no silence between the intervals.**~~ [reproduced; re-run]
+     Dropped 2026-12-14 in the owner's review: the fix adds a second timer step to the autoplay run-through for a combination (`loop=True` with N-AFC autoplay) that no shipped notebook uses.
      Where: `whispy/ui/n_afc.py:528` (`_on_autoplay_timeout`: the next timeout is `duration + autoplay_gap` and nothing stops the playback when the stimulus ends), `:502` (a looping handler is stopped only after the last interval).
      3 intervals of 0.5 s, `autoplay_gap: 0.3`: with `loop=False` each timeout gives `stop`, `play(loop=False)`; with `loop=True` each gives `stop`, `play(loop=True)` and the next after 800 ms with no `stop` between, so the stimulus sounds for 800 ms.
      The shipped N-AFC notebooks use `loop=False`; a notebook built from the MUSHRA one (`loop=True`) with `test.autoplay: true` meets it.
@@ -287,7 +292,8 @@ Numbers are never reused. Closed items are struck through; long ones move to `cl
      `Staircase([1, 2, 3, 4]).update(True)` gives `AttributeError: 'Staircase' object has no attribute '_start_time'`; 0 trials recorded.
      Fix direction: start the timer in `__init__` and again at the end of each `update()`; `next_screen()` keeps restarting it.
      Repro: `staircase_checks.py none`.
-   - **B7. A `run_trial` that returns nothing is recorded as a wrong answer on every trial, and one that returns a non-empty string as correct.** [reproduced; re-run]
+   - ~~**B7. A `run_trial` that returns nothing is recorded as a wrong answer on every trial, and one that returns a non-empty string as correct.**~~ [reproduced; re-run]
+     Dropped 2026-12-14 in the owner's review: a `run_trial` hook that returns no bool is a programming error in custom code; strict type checks on every hook result add noise for no user.
      Where: `whispy/staircase.py:314` (`correct = bool(correct)`).
      Returning `None`: 20 trials, 20 recorded as wrong; returning the string `'False'`: 20 of 20 recorded as correct.
      The other three run functions check the hook's return type.
@@ -300,7 +306,8 @@ Numbers are never reused. Closed items are struck through; long ones move to `cl
      The shipped notebooks call it on the in-memory frame with text fields.
      Fix direction: treat NaN as blank and format an integral float without `.0`.
      Repro: `questionnaire_checks.py`, section 4.
-   - **B9. `plot_abx_accuracy_by_section` fails on results without `section_name`, where `abx_summary` gives the `overall` row.** [reproduced; re-run]
+   - ~~**B9. `plot_abx_accuracy_by_section` fails on results without `section_name`, where `abx_summary` gives the `overall` row.**~~ [reproduced; re-run]
+     Dropped 2026-12-14 in the owner's review: only hand-built ABX rows lack `section_name`; the notebooks always write it.
      Where: `whispy/utils/plotting.py:388-392`.
      The summary returns n=2, 50.0 %, CI 9.5 to 90.5; the plot raises `KeyError: 'section_name'`.
      Fix direction: draw one `overall` bar, or raise the `ValueError` used for `correct_bool`.
@@ -310,24 +317,28 @@ Numbers are never reused. Closed items are struck through; long ones move to `cl
      2 attributes (`quality`, `width`): one subplot, title `... (Attribute: quality)`.
      Fix direction: refuse `ax=` with more than one attribute, or accept a sequence of axes.
      Repro: `results_mushra_plots.py`, section 1.
-   - **B11. `SoundDevice(cfg_dict, ...)` writes the loaded signals into the caller's config dict.** [reproduced; re-run]
+   - ~~**B11. `SoundDevice(cfg_dict, ...)` writes the loaded signals into the caller's config dict.**~~ [reproduced; re-run]
+     Dropped 2026-12-14 in the owner's review: the fix splits the signals out of the stimulus mapping that `NAFC._stimulus_duration` reads; the shipped notebooks pass a path, not a dict, so nobody meets it.
      Where: `whispy/interfaces/stimuli_handlers.py:96`.
      After the call each entry has the keys `['file', 'signal']`, and `yaml.safe_dump(cfg)` raises `RepresenterError`.
      The shipped notebooks pass the path, not the dict.
      Fix direction: keep the signals in the handler's own mapping; `NAFC._stimulus_duration` appears to read the loaded signal from the handler (not checked), so that access must keep working.
      Repro: `audio_checks.py mutate`.
-   - **B12. A system clock that is set back during a trial gives a negative `rt`.** [reproduced; re-run with a simulated clock]
+   - ~~**B12. A system clock that is set back during a trial gives a negative `rt`.**~~ [reproduced; re-run with a simulated clock]
+     Dropped 2026-12-14 in the owner's review: a clock that is set back in the middle of a trial is too rare to justify a monotonic-clock change in four UIs.
      Where: `whispy/staircase.py:281` and `:312`, `whispy/ui/n_afc.py:182`, `abx.py:155`, `scale_testing.py:227` (`time.time()`).
      With the clock one hour behind before `update()`: `rt` -3600.0 s.
      Fix direction: `time.monotonic()` for every `rt` in the package.
      Repro: `staircase_checks.py clock`.
-   - **B13. The N-AFC autoplay gives every stimulus of a handler that is not a `SoundDevice` 1 s, so longer OSC stimuli overlap.** [read only]
+   - ~~**B13. The N-AFC autoplay gives every stimulus of a handler that is not a `SoundDevice` 1 s, so longer OSC stimuli overlap.**~~ [read only]
+     Dropped 2026-12-14 in the owner's review: this is a missing feature (a per-stimulus duration for OSC), not a defect; the 1 s fallback is in the docstring.
      Where: `whispy/ui/n_afc.py:482-494` (`_stimulus_duration` returns `1.0`).
      A 3 s OSC stimulus gets its next `play` message after `1.0 + autoplay_gap` seconds.
      No config key gives the duration, and `docs/USER_MANUAL.md` does not name the 1 s fallback.
      Fix direction: an optional `duration` per stimulus under `OSCHandler.stimuli`, read by `_stimulus_duration`, with the 1 s default.
      Repro: none.
-   - **B14. An ABX screen whose `x` is neither `a` nor `b` is scored with `correct = "B"` and no warning.** [read only]
+   - ~~**B14. An ABX screen whose `x` is neither `a` nor `b` is scored with `correct = "B"` and no warning.**~~ [read only]
+     Dropped 2026-12-14 in the owner's review: only a hand-built screen can have an `x` outside its pair; `abx_screens` always draws `x` from the pair.
      Where: `whispy/ui/abx.py:246` (`correct = "A" if x == a else "B"`).
      `abx_screens` always draws `x` from the pair, so only a hand-built screen meets it.
      Fix direction: fall back to a drawn `x`, or raise when the screen is built.
@@ -391,7 +402,8 @@ Numbers are never reused. Closed items are struck through; long ones move to `cl
      Where: `whispy/utils/plotting.py:398` (`wilson_interval(p, n, ci)` replaced by `0.0, 1.0`).
      Fix direction: with `ax=`, read the error bar ends from the axes and compare them with `abx_summary` for the same data.
      Repro: `tests_mutate.py 27`.
-   - **C12. The conversion of the MUSHRA `reference` to a plain value has no test that can fail.** [reproduced; re-run]
+   - ~~**C12. The conversion of the MUSHRA `reference` to a plain value has no test that can fail.**~~ [reproduced; re-run]
+     Dropped 2026-12-14 in the owner's review: the conversion guards against a value the scheduler does not produce today; a test for it would need a patched scheduler.
      Where: `whispy/screens.py:96` (`screen['reference'] = _plain(scheduled['reference'])`); `tests/test_screens.py:319` asserts the type and passes without the line.
      Fix direction: a test that gives `mushra_screens` a NumPy scalar reference and asserts a plain value.
      Repro: `tests_mutate_2.py 7`.
