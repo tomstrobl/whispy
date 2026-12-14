@@ -602,8 +602,17 @@ class ABX(_BaseUIWindow):
         return super().eventFilter(obj, event)
 
     def _handle_key_press(self, event: QEvent) -> bool:
-        """A/B/X (or 1/2/3) play an interval; ←/→ answer; Enter submits."""
+        """A/B/X (or 1/2/3) play an interval; ←/→ answer; Enter submits.
+
+        Returns ``True`` when the key was consumed. An auto-repeat of a held
+        key is consumed without acting, so one long press counts as one press.
+        """
         key = event.key()
+        handled = (Qt.Key.Key_Return, Qt.Key.Key_Enter, Qt.Key.Key_A, Qt.Key.Key_B,
+                   Qt.Key.Key_X, Qt.Key.Key_1, Qt.Key.Key_2, Qt.Key.Key_3,
+                   Qt.Key.Key_Left, Qt.Key.Key_Right)
+        if key in handled and event.isAutoRepeat():
+            return True
 
         if key in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
             self._on_submit_clicked()

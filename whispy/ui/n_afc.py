@@ -604,14 +604,17 @@ class NAFC(_BaseUIWindow):
         """Play interval ``1..n`` for number keys, submit on Enter/Return.
 
         Returns ``True`` when the key was consumed so Qt does not also act on
-        it (e.g. activating a focused button).
+        it (e.g. activating a focused button). An auto-repeat of a held key is
+        consumed without acting, so one long press counts as one press (with
+        ``single_replay`` it must not use up the participant's replay).
         """
         key = event.key()
 
         # Enter / Return submit, reusing the click path so the same guards
         # apply (a selection must exist and every interval must be heard).
         if key in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
-            self._on_submit_clicked()
+            if not event.isAutoRepeat():
+                self._on_submit_clicked()
             return True
 
         # Number keys 1..9 (main row and keypad share these key codes) select
@@ -619,6 +622,8 @@ class NAFC(_BaseUIWindow):
         if Qt.Key.Key_1 <= key <= Qt.Key.Key_9:
             index = key - Qt.Key.Key_1
             if 0 <= index < len(self._choice_buttons):
+                if event.isAutoRepeat():
+                    return True
                 self._on_choice_clicked(self._choices[index], self._choice_buttons[index])
                 return True
 

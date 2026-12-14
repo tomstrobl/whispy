@@ -325,9 +325,14 @@ class DragAndDropMUSHRA(_BaseUIWindow):
         return super().eventFilter(obj, event)
 
     def _handle_key_press(self, event: QEvent) -> bool:
-        """Play the reference on 'R'; return ``True`` when the key is consumed."""
+        """Play the reference on 'R'; return ``True`` when the key is consumed.
+
+        An auto-repeat of a held 'R' is consumed without acting, so one long
+        press plays the reference once.
+        """
         if self._has_reference and event.key() == Qt.Key.Key_R:
-            self._on_reference_clicked()
+            if not event.isAutoRepeat():
+                self._on_reference_clicked()
             return True
         return False
 

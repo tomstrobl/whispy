@@ -47,6 +47,24 @@ def press(pump):
     return _press
 
 
+@pytest.fixture
+def hold(pump):
+    """Hold a key down: one press, 14 auto-repeats (about 0.5 s), a release."""
+
+    def _hold(key, target, repeats=14):
+        def send(kind, autorep=False):
+            QApplication.sendEvent(target, QKeyEvent(
+                kind, key, Qt.KeyboardModifier.NoModifier, "", autorep))
+
+        send(QEvent.Type.KeyPress)
+        for _ in range(repeats):
+            send(QEvent.Type.KeyPress, autorep=True)
+        send(QEvent.Type.KeyRelease)
+        pump()
+
+    return _hold
+
+
 def click_twin(make):
     """The same trial in its own window, to be driven by the click handlers.
 
@@ -131,6 +149,26 @@ def test_nafc_enter_submits_only_through_the_gates(host, press, make_nafc):
     assert not nafc._key_filter_installed
 
 
+def test_nafc_held_number_key_is_one_press_and_keeps_the_single_replay(
+        host, hold, press, pump, configs, stub_handler_cls, nafc_screen):
+    cfg = read_config(str(configs / "staircase_n_afc.yml"))
+    cfg["test"].update(single_replay=True, autoplay=False)
+    handler = stub_handler_cls(["ref", "proc"])
+    nafc = NAFC(screen=dict(nafc_screen), stimuli_handler=handler,
+                n_afc_config=cfg, blocking=False, parent=host)
+    pump()
+
+    hold(Key.Key_1, host)
+    assert handler.plays == [nafc._choices[0]]
+    assert nafc._play_counts[nafc._choice_buttons[0]] == 1
+    assert nafc._selected == nafc._choices[0]
+
+    press(Key.Key_1, host)  # the participant's one replay still plays
+    assert handler.plays == [nafc._choices[0]] * 2
+    press(Key.Key_1, host)  # and then the cap holds
+    assert len(handler.plays) == 2
+
+
 def test_nafc_keys_reach_only_the_current_trial_of_a_shared_host(
         host, press, make_nafc):
     first, first_handler = make_nafc(parent=host)
@@ -213,6 +251,24 @@ def test_abx_arrow_keys_answer_like_a_click(host, press, make_abx):
     assert abx._selected_answer == "B"
     assert abx._selected_answer_button is abx._answer_buttons["B"]
     assert handler.plays == []  # answering plays nothing
+
+
+@pytest.mark.parametrize("key", [Key.Key_A, Key.Key_2, Key.Key_X])
+def test_abx_held_play_key_plays_once(host, hold, make_abx, key):
+    abx, handler = make_abx(parent=host)
+    hold(key, host)
+    assert len(handler.plays) == 1
+
+
+def test_abx_held_arrow_answers_once(host, hold, make_abx, monkeypatch):
+    abx, handler = make_abx(parent=host)
+    answers = []
+    original = abx._on_answer_clicked
+    monkeypatch.setattr(abx, "_on_answer_clicked",
+                        lambda label: (answers.append(label), original(label)))
+    hold(Key.Key_Left, host)
+    assert answers == ["A"]
+    assert abx._selected_answer == "A"
 
 
 def test_abx_enter_submits_only_through_the_gates(host, press, make_abx):
@@ -316,6 +372,27 @@ def test_scale_test_space_and_p_play_like_a_click(host, press, make_scale,
     clicked.close()
 
 
+@pytest.mark.parametrize("key", [Key.Key_Space, Key.Key_P])
+def test_scale_test_held_play_key_plays_once(host, hold, press, make_scale,
+                                             key):
+    scale, handler = make_scale(parent=host)
+    hold(key, host)
+    assert handler.plays == [scale._stimulus]
+    press(key, host)  # a real second press is a replay
+    assert handler.plays == [scale._stimulus] * 2
+
+
+def test_scale_test_leaves_held_arrow_keys_to_qt(make_scale):
+    # a focused slider moves on while an arrow key is held
+    scale, _ = make_scale()
+    for key in (Key.Key_Left, Key.Key_Right, Key.Key_Up, Key.Key_Down):
+        event = QKeyEvent(QEvent.Type.KeyPress, key,
+                          Qt.KeyboardModifier.NoModifier, "", True)
+        assert scale._handle_key_press(event) is False
+    scale._allow_close = True
+    scale.close()
+
+
 def test_scale_test_enter_submits_only_through_the_gates(host, press,
                                                          make_scale):
     scale, handler = make_scale(parent=host)
@@ -408,6 +485,16 @@ def test_mushra_r_plays_the_reference_like_the_button(host, press,
     assert view._active_tile_name == view._neutral_tile_name
     clicked._allow_close = True
     clicked.close()
+
+
+def test_mushra_held_r_plays_the_reference_once(host, hold, press,
+                                                make_mushra):
+    mushra, handler = make_mushra(parent=host)
+    reference = mushra.screen["reference"]
+    hold(Key.Key_R, host)
+    assert handler.plays == [reference]
+    press(Key.Key_R, host)  # a real second press restarts it
+    assert handler.plays == [reference, reference]
 
 
 def test_mushra_other_keys_do_nothing(host, press, make_mushra):

@@ -931,9 +931,15 @@ class ScaleTest(_BaseUIWindow):
 
         Returns ``True`` when the key was consumed so Qt does not also act on
         it (e.g. activating a focused button). Arrow keys are left to Qt so a
-        focused slider keeps its native keyboard control.
+        focused slider keeps its native keyboard control. An auto-repeat of a
+        held Space/P/Enter is consumed without acting, so one long press counts
+        as one press and does not restart the stimulus.
         """
         key = event.key()
+        if event.isAutoRepeat() and key in (
+            Qt.Key.Key_Return, Qt.Key.Key_Enter, Qt.Key.Key_Space, Qt.Key.Key_P
+        ):
+            return True
 
         # Enter / Return submit, reusing the click path so the same guards
         # apply (stimulus heard and every scale answered).
