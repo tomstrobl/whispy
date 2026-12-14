@@ -279,7 +279,8 @@ Numbers are never reused. Closed items are struck through; long ones move to `cl
      `tests/test_playback_stop.py::test_raising_stop_never_blocks_trial_end` does not cover this path.
      Fix direction: route both calls through the swallow-errors helper of the trial end, with the `str(id)` retry the other UIs have; a working handler must still get `stop(stimulus_name)`.
      Repro: `ui_trials_checks.py mushrastop-hook`; `ui_trials_checks.py mushrastop` aborts the process on purpose.
-   - **B4. A second `SoundDevice` with another sampling rate changes the playback speed of the first one.** [reproduced; re-run]
+   - ~~**B4. A second `SoundDevice` with another sampling rate changes the playback speed of the first one.**~~ **DONE** (branch `night/sounddevice-own-samplerate`, 2026-12-14) [reproduced; re-run]
+     Each handler now passes its own rate to `sd.play` and no longer writes `sd.default.samplerate`; `audio_checks.py rates` gives speed x1.0000; test `test_each_sounddevice_plays_at_its_own_sampling_rate`.
      Where: `whispy/interfaces/stimuli_handlers.py:100` (`sd.default.samplerate`, a process-wide setting) and `:113` (`sd.play(...)` with no `samplerate=`).
      Handler 1 at 44100 Hz, handler 2 at 48000 Hz: `h1.play('x')` then plays at 48000 Hz, speed x1.0884, 0.9187 s in place of 1.0000 s.
      Needs two tests in one kernel with different rates.
