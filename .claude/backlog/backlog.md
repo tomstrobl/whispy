@@ -80,7 +80,7 @@ Numbers are never reused. Closed items are struck through; long ones move to `cl
      On an English locale the mirror case (`1,000` gives 1.0) is read only.
      Fix direction: parse with the locale the validator uses (`QLocale.toDouble`), or give the validator one fixed locale and refuse group separators; `is_answered()` must agree with `hasAcceptableInput()`, and `1,5` and `1.5` must both still give 1.5.
      Repro: `questionnaire_checks.py`, section 1.
-   - **A4. A held key is read as many presses: with `single_replay` one long press of a number key uses up the participant's only replay, and Space restarts the ScaleTest stimulus on every repeat.** [reproduced; re-run for N-AFC and ScaleTest; read only for ABX and MUSHRA]
+   - ~~**A4. A held key is read as many presses: with `single_replay` one long press of a number key uses up the participant's only replay, and Space restarts the ScaleTest stimulus on every repeat.**~~ **DONE** (branch `night/key-auto-repeat-ignored`, 2026-12-14): the four filters consume an auto-repeat of a key they own without acting; repro now gives `play_count` 1, next press plays 1, ScaleTest 1 `play()`. [reproduced; re-run for N-AFC and ScaleTest; read only for ABX and MUSHRA]
      Where: `whispy/ui/n_afc.py:603`, `abx.py:604`, `scale_testing.py:929`, `drag_and_drop_mushra.py:299` (`_handle_key_press`; none checks `event.isAutoRepeat()`).
      N-AFC with `single_replay: true`: 1 press and 14 auto-repeats of `1` give `play_count` 2, and the next real press plays 0 times (expected 1).
      ScaleTest: 1 press and 14 repeats of Space give 15 `play()` calls.
