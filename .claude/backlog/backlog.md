@@ -239,7 +239,7 @@ Numbers are never reused. Closed items are struck through; long ones move to `cl
      Read only: each aborted start also takes one fallback number.
      Fix direction: a clear error in the one loader ("the results file is empty: the run stopped before the first trial"), or a reservation that does not use the final name; the reservation against a second autosaver must stay.
      Repro: `results_checks.py`, section 4.
-   - **A28. `Plotting.save_plot` overwrites a plot saved with the same name in the same second.** [reproduced; re-run]
+   - ~~**A28. `Plotting.save_plot` overwrites a plot saved with the same name in the same second.**~~ **DONE** (branch `night/save-plot-unique-name`, 2026-12-14) [reproduced; re-run]
      Where: `whispy/utils/plotting.py:96` (`save_plot`, a timestamp with seconds and no uniqueness check).
      Three different figures saved with `name="staircase"`: 1 file on disk, 1 path returned 3 times.
      Fix direction: the `_2`, `_3` rule of `save_results` (`_unique_path`); the first file keeps the name `<name>_<timestamp>.png`.
