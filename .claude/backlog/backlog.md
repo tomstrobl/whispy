@@ -216,7 +216,7 @@ Numbers are never reused. Closed items are struck through; long ones move to `cl
      A file cut inside the header is refused correctly.
      Fix direction: compare the frames read with `soundfile.info(path).frames` and report a mismatch; a duration in the report line would also show it.
      Repro: `audio_checks.py empty`.
-   - **A24. A config with the same key twice loses the first block without a message.** [reproduced; re-run]
+   - ~~**A24. A config with the same key twice loses the first block without a message.**~~ **DONE** (branch `night/yaml-duplicate-keys`, 2026-12-14) [reproduced; re-run]
      Where: `whispy/utils/config.py:37` (`yaml.safe_load` in `read_config`).
      `ui:\n  a: 1\nui:\n  b: 2` loads as `{'ui': {'b': 2}}`, and the newer UIs then use their defaults for the lost keys.
      Fix direction: a `SafeLoader` subclass whose mapping constructor raises on a duplicate key, with the key and the line.
