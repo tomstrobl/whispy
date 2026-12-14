@@ -289,7 +289,8 @@ Numbers are never reused. Closed items are struck through; long ones move to `cl
      Not through YAML, which gives plain numbers.
      Fix direction: test with `numbers.Real`, exclude `bool` and `np.bool_`, return a plain `float`.
      Repro: `staircase_checks.py numpy`.
-   - **B6. The documented `build_screen=None` loop cannot record a trial.** [reproduced; re-run]
+   - ~~**B6. The documented `build_screen=None` loop cannot record a trial.**~~ **DONE** (branch `night/staircase-timer-without-build-screen`, 2026-12-14) [reproduced; re-run]
+     The timer now starts in `__init__` and after each `update()`; `staircase_checks.py none` records the trial.
      Where: `whispy/staircase.py:281` (`next_screen` sets the timer, then raises `ValueError` without a `build_screen`), `:312` (`update` reads `_start_time`, which `__init__` never sets).
      `Staircase([1, 2, 3, 4]).update(True)` gives `AttributeError: 'Staircase' object has no attribute '_start_time'`; 0 trials recorded.
      Fix direction: start the timer in `__init__` and again at the end of each `update()`; `next_screen()` keeps restarting it.

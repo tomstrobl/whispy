@@ -171,7 +171,7 @@ MUSHRA and ScaleTest accumulate: pass the running DataFrame back in.
 
 - With `randomize_conditions` and more than one condition, a scheduler screen's `test` is a NumPy array of NumPy scalars; otherwise it is the plain list from the YAML. `mushra_screens` and `scale_test_screens` turn it into a list of plain Python values, and the UIs retry `play(str(id))` on a failed lookup.
 - `Staircase` levels run hardest to easiest; a step "down" lowers the index and is harder. The constructor rejects a negative `start_index`; `Staircase.from_config` counts a negative one from the end, so `-1` is the easiest level.
-- `Staircase.update()` needs a preceding `next_screen()`, which starts the response timer.
+- The staircase `rt` counts from the last `next_screen()`, or, in a loop without `build_screen`, from the previous `update()` (the construction for the first trial).
 - `rt` is seconds from screen shown to submit, except N-AFC with `autoplay`, where it starts when the run-through ends.
 - `whispy_dev.py` and `examples/results/` are git-ignored scratch space.
 

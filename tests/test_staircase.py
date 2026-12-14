@@ -226,6 +226,32 @@ def test_a_finished_staircase_takes_no_further_trial(staircase):
     assert len(staircase.get_results()) == 18
 
 
+def test_without_build_screen_update_records_each_trial_with_its_rt(
+        monkeypatch):
+    clock = iter([100.0, 101.5, 101.5, 104.0, 104.0])
+    monkeypatch.setattr("whispy.staircase.time.time", lambda: next(clock))
+    staircase = whispy.Staircase([1, 2, 3, 4])  # no build_screen
+
+    staircase.update(True)  # 1.5 s after construction
+    staircase.update(False)  # 2.5 s after the first update
+
+    results = staircase.get_results()
+    assert results["correct"].tolist() == [True, False]
+    assert results["rt"].tolist() == pytest.approx([1.5, 2.5])
+
+
+def test_next_screen_restarts_the_response_timer(monkeypatch):
+    clock = iter([0.0, 10.0, 12.0, 12.0])
+    monkeypatch.setattr("whispy.staircase.time.time", lambda: next(clock))
+    staircase = whispy.Staircase(
+        [1, 2, 3, 4], build_screen=lambda level: {"test": [level]})
+
+    staircase.next_screen()  # shown 10 s after construction
+    staircase.update(True)
+
+    assert staircase.get_results()["rt"].tolist() == pytest.approx([2.0])
+
+
 # ---------------------------------------------------------------- load time
 @pytest.mark.parametrize("start_index", [-1, -6, 6])
 def test_constructor_rejects_a_start_index_outside_the_levels(start_index):

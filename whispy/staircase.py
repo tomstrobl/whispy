@@ -160,6 +160,9 @@ class Staircase:
         self._finished = False
         self._history: List[Dict[str, Any]] = []
         self._reversals: List[Dict[str, Any]] = []
+        # response timer: started here and after each update(), restarted by
+        # next_screen(), so a loop without build_screen still records rt
+        self._start_time = time.time()
 
     @classmethod
     def from_config(
@@ -311,6 +314,10 @@ class Staircase:
     def update(self, correct: bool) -> None:
         """Record the response for the current trial and advance the level.
 
+        The trial's ``rt`` counts from the last :meth:`next_screen`, or,
+        without one, from the previous :meth:`update` (the construction for
+        the first trial), so a loop without ``build_screen`` works too.
+
         Parameters
         ----------
         correct : bool
@@ -389,6 +396,10 @@ class Staircase:
         if (len(self._reversals) >= self._max_reversals
                 or self._trial >= self._max_trials):
             self._finished = True
+
+        # the next trial's response time counts from here unless
+        # next_screen() restarts it when the screen is shown
+        self._start_time = time.time()
 
     def run(
         self,
