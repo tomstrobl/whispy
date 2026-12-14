@@ -44,17 +44,33 @@ def participant_id_from_consent(
     ``pid_1..pid_4``) in order. Returns ``None`` if the results do not contain
     all of those questions (e.g. a different questionnaire was run, or a field is
     blank), so it is safe to call on any questionnaire result.
+
+    A missing value (``None``, or ``NaN`` as a blank field comes back from
+    ``pd.read_csv``) counts as blank. A numeric answer with an integral value
+    is written without a decimal part, so a numeric field answered ``7``
+    gives ``"7"``, not ``"7.0"``. Text answers are used as typed.
     """
     if not isinstance(results, pd.DataFrame) or "question" not in results.columns:
         return None
     answers_by_question = dict(zip(results["question"], results["answer"]))
     parts = []
     for field in fields:
-        value = answers_by_question.get(field)
-        if value is None or str(value).strip() == "":
+        part = _id_part(answers_by_question.get(field))
+        if part is None:
             return None
-        parts.append(str(value).strip())
+        parts.append(part)
     return separator.join(parts)
+
+
+def _id_part(value: object) -> Optional[str]:
+    """One answer as text for the participant id, or ``None`` when blank."""
+    if value is None or (pd.api.types.is_scalar(value)
+                         and not isinstance(value, str) and pd.isna(value)):
+        return None
+    if isinstance(value, float) and value.is_integer():
+        value = int(value)
+    text = str(value).strip()
+    return text or None
 
 
 def _next_number(results_dir: Path, name: str) -> str:

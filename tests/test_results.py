@@ -1,6 +1,7 @@
 """Tests for results naming, saving, and crash-safe autosaving (no GUI)."""
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 import pytest
 
@@ -99,3 +100,58 @@ def test_participant_id_blank_answer_returns_none():
         "answer": ["H", "", "o", "1"],
     })
     assert participant_id_from_consent(results) is None
+
+
+def test_participant_id_blank_answer_after_csv_round_trip_returns_none(tmp_path):
+    # A blank field comes back from read_csv as NaN, not as "".
+    results = pd.DataFrame({
+        "question": ["pid_1", "pid_2", "pid_3", "pid_4"],
+        "answer": ["A", "A", "A", ""],
+    })
+    path = tmp_path / "consent.csv"
+    results.to_csv(path, index=False)
+    assert participant_id_from_consent(pd.read_csv(path)) is None
+
+
+@pytest.mark.parametrize("blank", [None, float("nan"), np.nan, pd.NA, "  "])
+def test_participant_id_missing_value_returns_none(blank):
+    results = pd.DataFrame({
+        "question": ["pid_1", "pid_2", "pid_3", "pid_4"],
+        "answer": ["H", "P", "o", blank],
+    }, dtype=object)
+    assert participant_id_from_consent(results) is None
+
+
+def test_participant_id_numeric_answers_written_as_integers():
+    # A numeric question answers with a float; 7.0 must give "7", not "7.0".
+    results = pd.DataFrame({
+        "question": ["pid_1", "pid_2", "pid_3", "pid_4"],
+        "answer": [7.0, np.float64(7.0), 7, np.int64(7)],
+    }, dtype=object)
+    assert participant_id_from_consent(results) == "7777"
+
+
+def test_participant_id_non_integral_float_kept():
+    results = pd.DataFrame({
+        "question": ["pid_1", "pid_2", "pid_3", "pid_4"],
+        "answer": ["H", "P", 1.5, "1"],
+    }, dtype=object)
+    assert participant_id_from_consent(results) == "HP1.51"
+
+
+def test_participant_id_list_answer_does_not_raise():
+    # A multiple-choice answer is a list; pd.isna of a list is an array.
+    results = pd.DataFrame({
+        "question": ["pid_1", "pid_2", "pid_3", "pid_4"],
+        "answer": ["H", "P", ["o"], "1"],
+    }, dtype=object)
+    assert participant_id_from_consent(results) == "HP['o']1"
+
+
+def test_participant_id_text_answers_unchanged():
+    # Text that looks like a float is what the participant typed: keep it.
+    results = pd.DataFrame({
+        "question": ["pid_1", "pid_2", "pid_3", "pid_4"],
+        "answer": ["7.0", " nan ", "o", "1"],
+    })
+    assert participant_id_from_consent(results) == "7.0nano1"
