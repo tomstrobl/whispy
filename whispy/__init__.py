@@ -5,18 +5,21 @@ from .staircase import Staircase, simulate_staircase
 from . import ui
 from . import interfaces
 from . import utils
+from .utils import abx_summary, scale_test_summary
 from .runners import run_abx, run_mushra, run_scale_test, run_staircase
 
 __all__ = [
     'ExperimentScheduler',
     'Staircase',
     'abx_screens',
+    'abx_summary',
     'mushra_screens',
     'run_abx',
     'run_mushra',
     'run_scale_test',
     'run_staircase',
     'scale_test_screens',
+    'scale_test_summary',
     'simulate_staircase',
     'staircase_screen',
     'ui',

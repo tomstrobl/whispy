@@ -141,9 +141,10 @@ flowchart TB
         SR["save_results() → examples/results/*.csv"]
     end
 
-    subgraph PLT["Plots"]
+    subgraph PLT["Plots and summaries"]
         direction LR
         PL["Plotting().plot_*() → in notebook"]
+        SM["abx_summary(), scale_test_summary() → table in notebook"]
         SP["save_plot() → examples/results/plots/*.png"]
     end
 
@@ -171,6 +172,7 @@ flowchart TB
 
     SR -->|"reads results.csv"| PL
     PL -.-> SP
+    SR --> SM
 
     CFG -.-> AUD
     CFG -. feeds every layer .-> ORCH
@@ -191,7 +193,7 @@ flowchart TB
     class SH,SD,FAC,OSC aud;
     class GR,SR res;
     class NB drv;
-    class PL,SP plt;
+    class PL,SM,SP plt;
 
     %% soft per-cluster background tints (a light wash of each group's colour)
     style DRV fill:#ECEDF1,stroke:#2D3142,stroke-width:1.5px,color:#2D3142;

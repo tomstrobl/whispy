@@ -2,11 +2,12 @@ from __future__ import annotations
 
 from datetime import datetime
 from pathlib import Path
-from statistics import NormalDist
 from typing import Optional, Union
 
 import matplotlib.pyplot as plt
 import pandas as pd
+
+from .summaries import wilson_interval
 
 
 class Plotting:
@@ -394,7 +395,7 @@ class Plotting:
         for label, group in plot_df.groupby("group_label", dropna=False):
             n = len(group)
             p = float(group["correct_bool"].mean())
-            lower, upper = self._binomial_ci_bounds(p, n, ci)
+            lower, upper = wilson_interval(p, n, ci)
             summary.append({"label": label, "accuracy": p, "n": n,
                             "err_low": max(0.0, p - lower),
                             "err_high": max(0.0, upper - p)})
@@ -750,18 +751,3 @@ class Plotting:
             )
         return self._finish(fig, created_fig, save, results_dir,
                             plot_name or "mushra_summary_distribution")
-
-    def _binomial_ci_bounds(self, p: float, n: int, ci: float = 0.95) -> tuple[float, float]:
-        """Wilson score interval bounds for a binomial proportion.
-
-        Unlike the normal approximation, the interval stays meaningful for
-        small ``n`` and for ``p`` at 0 or 1 (a participant scoring 100%
-        correct gets a CI reaching below 1 instead of a zero-width one).
-        """
-        if n <= 0:
-            return 0.0, 1.0
-        z = NormalDist().inv_cdf(0.5 + float(ci) / 2)
-        denom = 1 + z * z / n
-        center = (p + z * z / (2 * n)) / denom
-        half = z * ((p * (1 - p) / n + z * z / (4 * n * n)) ** 0.5) / denom
-        return max(0.0, center - half), min(1.0, center + half)

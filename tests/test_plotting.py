@@ -172,20 +172,6 @@ def test_read_results_aliases_trial_id(plotting, staircase_results):
     assert "trial" in normalized.columns
 
 
-# ------------------------------------------------------------- statistics
-def test_wilson_ci_is_not_degenerate_at_perfect_score(plotting):
-    lower, upper = plotting._binomial_ci_bounds(1.0, 4)
-    assert upper == pytest.approx(1.0)
-    assert 0.0 < lower < 0.99  # normal approximation would give lower == 1.0
-
-
-def test_wilson_ci_contains_p_and_respects_ci_level(plotting):
-    lower, upper = plotting._binomial_ci_bounds(0.7, 20, ci=0.95)
-    assert lower < 0.7 < upper
-    lower99, upper99 = plotting._binomial_ci_bounds(0.7, 20, ci=0.99)
-    assert lower99 < lower and upper99 > upper  # wider at higher confidence
-
-
 # --------------------------------------------------------- reference line
 def test_reference_value_is_none_when_unconfigured(plotting, mushra_results):
     assert plotting._resolve_reference_value(mushra_results) is None

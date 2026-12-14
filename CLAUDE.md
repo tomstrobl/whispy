@@ -23,7 +23,7 @@ The rule that follows from this: **a new behaviour is a new config key with a sa
 Use the `whispy` conda environment (Python 3.13, built with `pip install -e .`). The base Anaconda Python cannot load PyQt6 on this machine.
 
 ```bash
-conda run -n whispy python -m pytest -q        # 204 tests, about 5 s, no display or sound device needed
+conda run -n whispy python -m pytest -q        # 223 tests, about 5 s, no display or sound device needed
 conda run -n whispy python -m pytest tests/test_staircase.py -q
 conda run -n whispy python -m pip install -e . # after changing dependencies in pyproject.toml
 ```
@@ -43,7 +43,7 @@ whispy/
   ui/base.py                _BaseUIWindow, ensure_qapplication, resolve_screen, build_progress_widget
   ui/                       ExperimentHost, InfoWindow, Questionnaire, DragAndDropMUSHRA, NAFC, ABX,
                             ScaleTest, ParticipantID (legacy, unused by the notebooks)
-  utils/                    read_config, load_design, results.py (saving), stimuli_checks.py (check_stimuli), plotting.py, _markdown.format_markdown
+  utils/                    read_config, load_design, results.py (saving), stimuli_checks.py (check_stimuli), summaries.py (abx_summary, scale_test_summary), plotting.py, _markdown.format_markdown
 configs/                    one self-contained YAML per experiment, design.yml (shared look),
                             welcome.yml, thanks.yml, questionnaires/
 examples/                   building_block_<test>.ipynb, full_experiment_<test>.ipynb,
@@ -143,6 +143,9 @@ MUSHRA and ScaleTest accumulate: pass the running DataFrame back in.
 - `results_dir` is relative to the working directory. Notebooks run from `examples/`, so files land in `examples/results/`.
 - The participant id is an in-memory value built by `participant_id_from_consent()` from the consent questionnaire's `pid_1`..`pid_4` answers. It appears only in file names: no state file, no results column.
 - `Plotting().plot_*()` takes a DataFrame or a CSV path, saves a PNG to `<results_dir>/plots/` unless `save=False`, and only draws when given `ax=`. ABX accuracy uses Wilson intervals. There are no plots for scale testing.
+- `whispy.abx_summary(results)` and `whispy.scale_test_summary(results)` return the table a notebook shows after the run; they take a DataFrame or a CSV path too.
+  `abx_summary` has one row per pair plus `overall`, with `n`, `n_correct`, `percent_correct` and the Wilson interval `ci_low`/`ci_high` in percent; `scale_test_summary` is the mean answer per stimulus and question.
+  They live in `whispy/utils/summaries.py`, with `wilson_interval`, which `Plotting` also uses: change a summary there, never in a notebook.
 
 ## Tests
 
@@ -150,7 +153,7 @@ MUSHRA and ScaleTest accumulate: pass the running DataFrame back in.
 - UI tests construct with `blocking=False`, drive the private handlers (`_on_play_clicked`, `_on_submit_clicked`, ...), call `pump()`, then assert. They use the real files in `configs/`, so a config change can break a test.
 - Run-loop tests (`tests/test_runners.py`) replace `_BaseUIWindow.wait_until_closed` with a simulated participant that answers each blocking window through the private handlers, so the real loops run headless from start to end.
 - Plot tests force the `Agg` backend and write to `tmp_path`.
-- A new UI behaviour gets a headless test; a new `plot_*` gets a smoke test.
+- A new UI behaviour gets a headless test; a new `plot_*` gets a smoke test; a new summary gets value tests in `tests/test_summaries.py`.
 
 ## Notebooks
 
@@ -171,7 +174,7 @@ MUSHRA and ScaleTest accumulate: pass the running DataFrame back in.
 
 ## Conventions
 
-- The per-test names match: `<test>_screens(cfg)` builds, `run_<test>(...)` runs. Keep that pattern for a new test.
+- The per-test names match: `<test>_screens(cfg)` builds, `run_<test>(...)` runs, `<test>_summary(results)` summarizes. Keep that pattern for a new test.
 - Private helpers and widgets are `_named`; public entry points are exported from `whispy/__init__.py`, `whispy/ui/__init__.py`, `whispy/interfaces/__init__.py` and `whispy/utils/__init__.py`. Keep those lists complete.
 - NumPy-style docstrings on public classes and functions, `from __future__ import annotations`, type hints, font family `"Helvetica"`.
 - Extend what exists (a `StimuliHandler` subclass, a question widget type in `questionnaire.py`, a config key) before adding a new code path. A new test UI follows `NAFC`: `_resolve_config()`, `_build_ui()`, the key filter, `unblock()` and `closeEvent` overrides, `get_results()`.
