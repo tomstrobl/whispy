@@ -146,6 +146,7 @@ MUSHRA and ScaleTest accumulate: pass the running DataFrame back in.
 - `Plotting().plot_*()` takes a DataFrame or a CSV path, saves a PNG to `<results_dir>/plots/` unless `save=False`, and only draws when given `ax=`. ABX accuracy uses Wilson intervals. There are no plots for scale testing.
 - `whispy.abx_summary(results)` and `whispy.scale_test_summary(results)` return the table a notebook shows after the run; they take a DataFrame or a CSV path too.
   `abx_summary` has one row per pair plus `overall`, with `n`, `n_correct`, `percent_correct` and the Wilson interval `ci_low`/`ci_high` in percent; `scale_test_summary` is the mean answer per stimulus and question.
+  Correctness is read once, by `_correctness()` in `summaries.py`, which `Plotting` also uses: `correct_bool` must be `True`/`False` (any case), `1`/`0` or empty (incorrect), any other value raises a `ValueError`; without the column, `selected == correct` is used.
   They live in `whispy/utils/summaries.py`, with `wilson_interval`, which `Plotting` also uses: change a summary there, never in a notebook.
 
 ## Tests

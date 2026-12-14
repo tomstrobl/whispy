@@ -257,7 +257,8 @@ Numbers are never reused. Closed items are struck through; long ones move to `cl
 
    **Group B: needs the API, an unusual input or a second handler.**
 
-   - **B1. ABX results whose `correct_bool` is text, or is missing, are reported as 100 % correct.** [reproduced; re-run]
+   - ~~**B1. ABX results whose `correct_bool` is text, or is missing, are reported as 100 % correct.**~~ **DONE** (branch `night/abx-correct-bool-parsing`, 2026-12-14) [reproduced; re-run]
+     Closed: `_parse_bool` in `whispy/utils/summaries.py` maps the column through a fixed table (real booleans, `True/False` in any case, `1/0`, empty as incorrect) and raises a `ValueError` naming any other value, so `WAHR/FALSCH`, `yes/no` and `TRUE, FALSE, FALSE, no` are refused; `_correctness` scores results without `correct_bool` as `selected == correct` (ABX, N-AFC) or reads a staircase's boolean `correct`. `abx_summary` and every ABX and staircase plot use them. Section A and sections 6 and 7 now give 25.0 %, a `ValueError` or bar height 0.0.
      Where: `whispy/utils/summaries.py:91` (`fillna(False).astype(bool)`), `whispy/utils/plotting.py:52` (ABX fallback from `correct`) and `:45` (same fallback for the staircase kind, read only for N-AFC rows).
      Two hunters met it (`results`, `io`).
      A CSV with 1 correct trial of 4: `True/False`, `true/false` and `1/0` give 25.0 %; `WAHR/FALSCH` (a German spreadsheet) and `yes/no` give 100.0 %; cells `TRUE, FALSE, FALSE, no` give 4 of 4.

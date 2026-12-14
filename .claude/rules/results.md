@@ -12,4 +12,5 @@ Mistakes made once in saving results and plotting them, one short bullet each: t
 The contracts are in `CLAUDE.md` ("Results and plots", "Result shapes"); this file is for what went wrong in practice.
 
 - A 4-digit participant id (`0412`, from four one-digit `pid_*` answers) gives a file name of exactly the fallback shape, so no file-name pattern can tell them apart: `_next_number` takes the smallest free number, never the highest plus one, and matches only `<name>_<NNNN>_<YYYYMMDD>_<HHMMSS>[_<n>].csv`.
+- `.astype(bool)` on a correctness column read from a CSV counts every non-empty text (`WAHR`, `no`) and the ABX letters `A`/`B` as true. Map it through `_parse_bool` / `_correctness` in `whispy/utils/summaries.py`, which refuse an unknown value.
 
