@@ -1,6 +1,7 @@
 """Tests for the Staircase: the adaptive rule, the run loop and its hooks (no GUI)."""
 import random
 
+import numpy as np
 import pandas as pd
 import pytest
 
@@ -182,6 +183,36 @@ def test_threshold_of_named_levels_is_the_mean_reversal_index():
     drive(staircase, [row[0] for row in OTHER_TRACK])
 
     assert staircase.reversal_levels() == ["l2", "l4", "l2"]
+    assert staircase.threshold() == pytest.approx(8 / 3)
+
+
+@pytest.mark.parametrize("make_levels", [
+    list,
+    np.array,                                     # int64
+    lambda values: np.array(values, dtype=np.int32),
+    lambda values: np.array(values, dtype=np.float32),
+    lambda values: np.array(values, dtype=np.float64),
+], ids=["list", "int64", "int32", "float32", "float64"])
+def test_threshold_of_numeric_levels_is_the_mean_level(make_levels):
+    staircase = whispy.Staircase(
+        make_levels(OTHER_LEVELS), build_screen=lambda level: {"test": [level]},
+        **OTHER_RULE)
+    drive(staircase, [row[0] for row in OTHER_TRACK])
+
+    threshold = staircase.threshold()
+    assert type(threshold) is float
+    assert threshold == pytest.approx(110 / 3)
+
+
+@pytest.mark.parametrize("levels", [
+    [False, True, False, True, False, True],
+    np.array([False, True, False, True, False, True]),
+], ids=["bool", "np.bool_"])
+def test_threshold_of_boolean_levels_is_the_mean_reversal_index(levels):
+    staircase = whispy.Staircase(
+        levels, build_screen=lambda level: {"test": [level]}, **OTHER_RULE)
+    drive(staircase, [row[0] for row in OTHER_TRACK])
+
     assert staircase.threshold() == pytest.approx(8 / 3)
 
 

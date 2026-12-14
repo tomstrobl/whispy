@@ -1,9 +1,11 @@
 from __future__ import annotations
 
 from typing import Any, Callable, Dict, List, Optional, Sequence, Union
+import numbers
 import random
 import time
 
+import numpy
 import pandas
 
 from .screens import staircase_screen
@@ -420,20 +422,24 @@ class Staircase:
         -------
         float or None
             The mean stimulus level over the last ``reversals_for_threshold``
-            reversals when the levels are numeric, otherwise the mean reversal
-            *index*. ``None`` if no reversals have occurred yet.
+            reversals when the levels are real numbers (Python or NumPy, not
+            booleans), otherwise the mean reversal *index*. Always a plain
+            ``float``. ``None`` if no reversals have occurred yet.
         """
         if not self._reversals:
             return None
 
         used = self._reversals[-self._reversals_for_threshold:]
         levels = [r["level"] for r in used]
+        # numbers.Real also takes NumPy numbers (np.arange levels, float32);
+        # booleans are no stimulus levels, so they count as names.
         numeric = all(
-            isinstance(v, (int, float)) and not isinstance(v, bool) for v in levels)
+            isinstance(v, numbers.Real) and not isinstance(v, (bool, numpy.bool_))
+            for v in levels)
         if numeric:
-            return sum(levels) / len(levels)
+            return float(sum(float(v) for v in levels) / len(levels))
         indices = [r["index"] for r in used]
-        return sum(indices) / len(indices)
+        return float(sum(indices) / len(indices))
 
     def get_results(self) -> pandas.DataFrame:
         """Return the per-trial history as a data frame.
