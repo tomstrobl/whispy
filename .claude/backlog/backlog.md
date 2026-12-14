@@ -347,7 +347,8 @@ Numbers are never reused. Closed items are struck through; long ones move to `cl
    **Group C: the tests, where the harm is a wrong verdict.**
    Each entry is a deliberate one-line break of `whispy/` that all 548 tests pass.
 
-   - **C1. No test covers `Questionnaire`: the required-answer gate, `depends_on` and the `None` answer of a hidden question can all break.** [reproduced; re-run]
+   - ~~**C1. No test covers `Questionnaire`: the required-answer gate, `depends_on` and the `None` answer of a hidden question can all break.**~~ **DONE** (branch `night/questionnaire-gate-tests`, 2026-12-14)
+     Closed: `tests/test_questionnaire_gate.py` drives an inline questionnaire headless (gate with hint, hidden required dependent, dependent on a `single_choice` option, answered-then-hidden answer is missing); `tests_mutate.py 0 1 2 12 13` are now all killed.
      Where: `whispy/ui/questionnaire.py:302-306` (`get_missing_required_labels`), `:371` (`is_active`), `:172` (`get_results`); `tests/` names `Questionnaire` only in `test_experiment_host.py`.
      5 breaks pass: the gate off; `is_active()` dropped from the gate; `is_active()` always `True`; a hidden question keeps its answer; the `depends_on` values ignored.
      Fix direction: a `tests/test_questionnaire.py` with an inline questionnaire, driven headless, that asserts the gate, the hidden-and-required case and the result rows.
