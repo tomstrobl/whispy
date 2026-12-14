@@ -739,3 +739,106 @@ def _has_value(value: Any) -> bool:
     if isinstance(value, list):
         return len(value) > 0
     return True
+
+
+# The question types `_create_question_widget` builds; `check_questionnaire`
+# refuses any other (tests/test_questionnaire_check.py keeps the two in step).
+SUPPORTED_QUESTION_TYPES = ("text", "text_box", "single_choice", "multiple_choice", "numeric")
+
+# `ui:` keys that `Questionnaire` reads directly (after the merge with
+# configs/design.yml), with whether each must be a whole number.
+_REQUIRED_UI_KEYS = {
+    "window_size": False,
+    "window_background_color": False,
+    "fontcolor": False,
+    "response_boxes_color": False,
+    "questionnaire_size": False,
+    "question_fontsize": True,
+    "question_spacing": True,
+    "section_fontsize": True,
+    "section_spacing": True,
+    "width_text_response": True,
+    "width_numeric_response": True,
+    "text_box_number_of_lines": True,
+}
+
+
+def check_questionnaire(questionnaire: Any) -> None:
+    """Check a questionnaire config before any window is opened.
+
+    Call it in the setup cell of a notebook, so that a mistake in the
+    config stops the notebook before the participant sees anything, and not
+    after the shared experiment window has gone fullscreen.
+
+    Parameters
+    ----------
+    questionnaire : str, os.PathLike or dict
+        The questionnaire config, as given to ``Questionnaire``: a YAML path
+        or an already-loaded dict.
+
+    Raises
+    ------
+    ValueError
+        One error that lists every problem found: a ``questionnaire:`` block
+        that is not a list of sections, a question (or ``other_question``)
+        whose ``type`` is not supported, and a ``ui:`` key the questionnaire
+        needs that is missing or, for a size, not a whole number.
+    """
+    cfg = read_config(questionnaire)
+    if not isinstance(cfg, dict):
+        raise ValueError(f"Questionnaire config {questionnaire}: must be a mapping.")
+
+    problems: list[str] = []
+
+    ui_block = cfg.get("ui")
+    if ui_block is not None and not isinstance(ui_block, dict):
+        problems.append("`ui:` must be a mapping of settings.")
+        ui_block = None
+    ui_cfg = load_design(ui_block)
+    for key, whole_number in _REQUIRED_UI_KEYS.items():
+        if ui_cfg.get(key) is None:
+            problems.append(
+                f"`ui: {key}` is missing (add it to the questionnaire's `ui:` "
+                "block or to configs/design.yml).")
+        elif whole_number:
+            try:
+                int(ui_cfg[key])
+            except (TypeError, ValueError):
+                problems.append(
+                    f"`ui: {key}` must be a whole number, got {ui_cfg[key]!r}.")
+
+    supported = ", ".join(SUPPORTED_QUESTION_TYPES)
+    sections = cfg.get("questionnaire", [])
+    if not isinstance(sections, list):
+        problems.append("`questionnaire:` must be a list of sections.")
+        sections = []
+    for section_idx, section_cfg in enumerate(sections, start=1):
+        if not isinstance(section_cfg, dict):
+            continue
+        section_name = section_cfg.get("section", section_idx)
+        questions = section_cfg.get("questions", [])
+        if not isinstance(questions, list):
+            continue
+        for question_idx, question_cfg in enumerate(questions, start=1):
+            if not isinstance(question_cfg, dict):
+                continue
+            name = question_cfg.get("question", question_idx)
+            where = f"section {section_name!r}, question {name!r}"
+            qtype = str(question_cfg.get("type", "")).strip().lower()
+            if qtype not in SUPPORTED_QUESTION_TYPES:
+                problems.append(
+                    f"{where}: unsupported type {question_cfg.get('type')!r} "
+                    f"(use one of {supported}).")
+            other_cfg = question_cfg.get("other_question")
+            if qtype == "single_choice" and isinstance(other_cfg, dict):
+                other_type = str(other_cfg.get("type", "text")).strip().lower()
+                if other_type not in SUPPORTED_QUESTION_TYPES:
+                    problems.append(
+                        f"{where}, other_question: unsupported type "
+                        f"{other_cfg.get('type')!r} (use one of {supported}).")
+
+    if problems:
+        source = questionnaire if not isinstance(questionnaire, dict) else "(dict)"
+        raise ValueError(
+            f"Questionnaire config {source} has {len(problems)} problem(s):\n"
+            + "\n".join(f"- {problem}" for problem in problems))
