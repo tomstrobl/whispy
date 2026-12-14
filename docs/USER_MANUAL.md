@@ -272,7 +272,8 @@ anything is wrong, the notebook stops there with an error that says what to
 fix - before the participant sees anything. Then it runs, in order:
 
 1. **Welcome screen** - a fullscreen greeting; edit the text in
-   `configs/welcome.yml` (markdown formatting works).
+   `configs/welcome.yml` (markdown formatting works; a long line wraps at
+   the screen width).
 2. **Consent questionnaire** - records consent and general questions, and
    builds an **anonymous participant ID** from four of the answers (e.g.
    initials + a birthday digit → `HPo1`). No name is ever stored. The ID is

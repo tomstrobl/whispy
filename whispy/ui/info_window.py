@@ -130,7 +130,7 @@ class InfoWindow(_BaseUIWindow):
 
         self.info_label = QLabel(self._formatted_text)
         self.info_label.setTextFormat(Qt.TextFormat.MarkdownText)
-        self.info_label.setWordWrap(False)
+        self.info_label.setWordWrap(True)
         self.info_label.setFont(QFont("Helvetica", self._fontsize))
         self.info_label.setStyleSheet(f"color: {QColor(fontcolor).name()};")
         self.info_label.setAlignment(Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft)
@@ -197,8 +197,6 @@ class InfoWindow(_BaseUIWindow):
         max_width = max(self._minimum_width, math.floor(screen_geometry.width() * _SCREEN_MARGIN_FACTOR))
         max_height = max(30, math.floor(screen_geometry.height() * _SCREEN_MARGIN_FACTOR))
 
-        text_width, text_height = self._measure_markdown(self._formatted_text)
-
         content_layout = self._content_widget.layout()
         margins = content_layout.contentsMargins()
         spacing = content_layout.spacing()
@@ -211,6 +209,12 @@ class InfoWindow(_BaseUIWindow):
         available_text_width = max(1, max_width - width_padding)
         available_text_height = max(1, max_height - controls_height)
 
+        # A line longer than the view wraps; the scroll bar width stays free
+        # so a vertical scroll bar never covers the end of a wrapped line.
+        scrollbar_width = self._scroll_area.verticalScrollBar().sizeHint().width()
+        text_width, text_height = self._measure_markdown(
+            max(1, available_text_width - scrollbar_width))
+
         target_text_width = math.ceil(text_width * _SCROLL_WIDTH_MARGIN_FACTOR)
         visible_text_width = min(target_text_width, available_text_width)
         visible_text_height = min(text_height, available_text_height)
@@ -218,7 +222,7 @@ class InfoWindow(_BaseUIWindow):
         height = visible_text_height + controls_height
         needs_vertical_scroll = text_height > available_text_height
 
-        self.info_label.setFixedSize(max(1, text_width), max(1, text_height))
+        self.info_label.setFixedSize(text_width, text_height)
         self._scroll_area.setFixedSize(max(1, visible_text_width), max(1, visible_text_height))
 
         self._content_widget.setFixedSize(width, height)
@@ -235,18 +239,24 @@ class InfoWindow(_BaseUIWindow):
         # test's screen, see _BaseUIWindow._target_screen()).
         self._move_host_to_screen(self._target_screen())
 
-    def _measure_markdown(self, markdown_text: str) -> tuple[int, int]:
+    def _measure_markdown(self, max_text_width: int) -> tuple[int, int]:
+        """Return the label's width and height when wrapped at ``max_text_width``.
+
+        The width is the widest unwrapped line, capped at ``max_text_width``,
+        and the height is the label's own wrapped layout at that width, so
+        the two always describe the same layout.
+        """
+        # The unwrapped document is as wide as its widest line plus its
+        # document margins; the label alone would leave out the margins.
         doc = QTextDocument()
         doc.setDefaultFont(self.info_label.font())
-        doc.setMarkdown(markdown_text)
-        doc.adjustSize()
-
-        self.info_label.adjustSize()
-        label_hint = self.info_label.sizeHint()
-
-        text_width = max(math.ceil(doc.idealWidth()), label_hint.width())
-        text_height = max(math.ceil(doc.size().height()), label_hint.height())
-        return max(1, text_width), max(1, text_height)
+        doc.setMarkdown(self._formatted_text)
+        self.info_label.setWordWrap(False)
+        natural_width = max(math.ceil(doc.idealWidth()), self.info_label.sizeHint().width())
+        text_width = max(1, min(natural_width, max_text_width))
+        self.info_label.setWordWrap(True)
+        text_height = max(1, self.info_label.heightForWidth(text_width))
+        return text_width, text_height
 
     def _on_continue_clicked(self) -> None:
         # Standalone popup (owns its window): close it on Continue so it does
