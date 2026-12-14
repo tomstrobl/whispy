@@ -116,7 +116,7 @@ Numbers are never reused. Closed items are struck through; long ones move to `cl
      ScaleTest, two questions with `id: quality`: the participant answered 1 of 2, the gate passed, and both rows hold answer 4.
      Fix direction: build the MUSHRA rows by tile position and not by stimulus id, or refuse a duplicate at load time in the scheduler; refuse repeated question ids when the questions are parsed; the result columns must not change.
      Repro: `scheduler_duplicate_ids.py` and `ui_trials_checks.py dupqid`.
-   - **A9. A question that `depends_on` a numeric question with an integer value is never shown.** [reproduced; re-run]
+   - ~~**A9. A question that `depends_on` a numeric question with an integer value is never shown.**~~ **DONE** (branch `night/questionnaire-numeric-depends-on`, 2026-12-14): `_dependency_satisfied` compares a numeric answer by value; `tests/test_questionnaire.py`; repro section 2 now prints dependent shown `True`.
      Where: `whispy/ui/questionnaire.py:700` (`_dependency_satisfied`), `:711` (`_as_option_text`), `:675` (`_parse_depends_on`).
      The numeric answer is the float `2.0`, compared as the text `"2.0"` with the expected text `"2"`: typed `2`, dependent shown `False`.
      Read only: the dependent row is then saved with `answer: None`, and a `required: true` dependent is skipped by the gate.
