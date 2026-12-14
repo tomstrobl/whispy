@@ -363,7 +363,8 @@ Numbers are never reused. Closed items are struck through; long ones move to `cl
      Without the shuffle the correct interval is always at the same position, for every staircase participant.
      Fix direction: a test that builds the same screen many times and asserts that the correct id appears at more than one position, and that `choices` in the results is the shown order.
      Repro: `tests_mutate.py 28`.
-   - **C4. `run_staircase` can leave the window open after a kernel interrupt, and the suite passes.** [reproduced; re-run]
+   - ~~**C4. `run_staircase` can leave the window open after a kernel interrupt, and the suite passes.**~~ **DONE** (branch `night/staircase-interrupt-test`, 2026-12-14) [reproduced; re-run]
+     Closed by `test_staircase_error_closes_the_window_and_keeps_the_history`, now over `RuntimeError` and `KeyboardInterrupt`, with and without `parent`; `tests_mutate.py 18` is killed.
      Where: `whispy/runners.py:418` (`except BaseException` changed to `except Exception`); the same change in `_run_screens` (`:126`) is caught.
      Fix direction: the `KeyboardInterrupt` test of `tests/test_runners.py` parametrized over `run_staircase`, with and without `parent`.
      Repro: `tests_mutate.py 18`.
