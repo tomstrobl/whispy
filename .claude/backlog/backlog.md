@@ -236,7 +236,8 @@ Numbers are never reused. Closed items are struck through; long ones move to `cl
      `scale_test_summary` orders the ids 1, 2, 10 as `['1', '10', '2']`, and the mean ratings plot orders `ref / 01, ref / 10, ref / 2`; the docstring says "sorted by name", so the values are correct and only the order surprises.
      Fix direction: read the id columns (`test`, `reference`, `stimulus`, `a`, `b`, `x`, `correct`, `selected`) as text in the one CSV loader, and sort numerically when every id is a number; `rating` and `rt` stay numeric.
      Repro: `results_mushra_plots.py`, sections 4 and 5, and `io_checks.py`, section B.
-   - **A27. The results file of an autosaver is a zero-byte file until the first trial, and the summaries and plots fail on it with a pandas error.** [reproduced; re-run]
+   - ~~**A27. The results file of an autosaver is a zero-byte file until the first trial, and the summaries and plots fail on it with a pandas error.**~~ **DONE** (branch `night/empty-results-file-error`, 2026-12-14) [reproduced; re-run]
+     Closed: `summaries._load`, which `Plotting.read_results` now also uses, raises `ValueError: the results file <path> is empty: the run stopped before the first trial`; the reservation by `touch` is unchanged.
      Where: `whispy/utils/results.py:162` (`touch`) and `:166` (early return for an empty table); `whispy/utils/summaries.py:50` and `whispy/utils/plotting.py:37`.
      `abx_summary(path)` and `plot_abx_rt_boxplot(path)` raise `EmptyDataError: No columns to parse from file`.
      Read only: each aborted start also takes one fallback number.
