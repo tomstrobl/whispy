@@ -357,7 +357,7 @@ Numbers are never reused. Closed items are struck through; long ones move to `cl
      Breaks 4, 7 and 9 pass; the ABX gate fully off (3) is caught.
      Fix direction: one test per missing part (play two of three, submit, assert the trial is still open), for each of the three UIs.
      Repro: `tests_mutate.py 4 7 9`.
-   - **C3. N-AFC can stop shuffling its buttons, and the suite passes.** [reproduced; re-run]
+   - ~~**C3. N-AFC can stop shuffling its buttons, and the suite passes.**~~ **DONE** (branch `night/nafc-shuffle-test`, 2026-12-14: `tests/test_nafc_shuffle.py` kills `tests_mutate.py 28`)
      Where: `whispy/ui/n_afc.py:258` (`random.shuffle(choices)`).
      Without the shuffle the correct interval is always at the same position, for every staircase participant.
      Fix direction: a test that builds the same screen many times and asserts that the correct id appears at more than one position, and that `choices` in the results is the shown order.
