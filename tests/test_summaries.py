@@ -5,7 +5,8 @@ import pandas as pd
 import pytest
 
 import whispy
-from whispy.utils import abx_summary, scale_test_summary, wilson_interval
+from whispy.utils import (ResultsAutosaver, abx_summary, scale_test_summary,
+                          wilson_interval)
 
 
 def abx_results(outcomes):
@@ -200,6 +201,16 @@ def test_summaries_name_a_missing_file(tmp_path):
         abx_summary(tmp_path / "nothing.csv")
     with pytest.raises(FileNotFoundError, match="nothing.csv"):
         scale_test_summary(tmp_path / "nothing.csv")
+
+
+def test_summaries_name_an_autosaver_file_before_the_first_trial(tmp_path):
+    # An autosaver reserves its file at construction, so a run that stops
+    # before the first trial leaves an empty file behind.
+    path = ResultsAutosaver("abx", tmp_path).path
+    for summary in (abx_summary, scale_test_summary):
+        with pytest.raises(ValueError, match="is empty: the run stopped"
+                                             " before the first trial"):
+            summary(path)
 
 
 # ----------------------------------------------------------------- scale test

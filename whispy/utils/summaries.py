@@ -42,13 +42,23 @@ def wilson_interval(p: float, n: int, ci: float = 0.95) -> tuple[float, float]:
 
 
 def _load(results: Results) -> pd.DataFrame:
-    """Return the results as a DataFrame, reading a CSV path if given one."""
+    """Return the results as a DataFrame, reading a CSV path if given one.
+
+    A ``ResultsAutosaver`` reserves its file at construction, so a run that
+    stopped before the first trial leaves a file with no content; that raises
+    a ``ValueError`` saying so, not pandas' ``EmptyDataError``.
+    """
     if isinstance(results, pd.DataFrame):
         return results
     path = Path(results)
     if not path.exists():
         raise FileNotFoundError(f"results file not found: {path}")
-    return pd.read_csv(path)
+    try:
+        return pd.read_csv(path)
+    except pd.errors.EmptyDataError:
+        raise ValueError(
+            f"the results file {path} is empty: the run stopped before the "
+            "first trial") from None
 
 
 def _require(results: pd.DataFrame, *columns: str) -> None:

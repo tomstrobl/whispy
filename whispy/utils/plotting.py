@@ -7,7 +7,7 @@ from typing import Optional, Union
 import matplotlib.pyplot as plt
 import pandas as pd
 
-from .summaries import _correctness, _parse_bool, wilson_interval
+from .summaries import _correctness, _load, _parse_bool, wilson_interval
 
 
 class Plotting:
@@ -31,10 +31,7 @@ class Plotting:
         if isinstance(results, pd.DataFrame):
             plot_df = results.copy()
         else:
-            path = Path(results)
-            if not path.exists():
-                raise FileNotFoundError(f"results file not found: {path}")
-            plot_df = pd.read_csv(path)
+            plot_df = _load(results)
 
         if kind is None:
             kind = self._infer_result_kind(plot_df)

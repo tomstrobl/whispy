@@ -15,7 +15,7 @@ import matplotlib.pyplot as mpl_plt
 import pandas as pd
 import pytest
 
-from whispy.utils import Plotting
+from whispy.utils import Plotting, ResultsAutosaver
 
 # plt.show() on the Agg backend warns about the non-interactive backend.
 pytestmark = pytest.mark.filterwarnings(
@@ -170,6 +170,15 @@ def test_read_results_aliases_trial_id(plotting, staircase_results):
     renamed = staircase_results.rename(columns={"trial": "trial_id"})
     normalized = plotting.read_results(renamed, kind="staircase")
     assert "trial" in normalized.columns
+
+
+def test_plots_name_an_autosaver_file_before_the_first_trial(plotting,
+                                                            tmp_path):
+    # The autosaver's reserved file is empty until the first trial.
+    path = ResultsAutosaver("abx", tmp_path).path
+    with pytest.raises(ValueError, match="is empty: the run stopped"
+                                         " before the first trial"):
+        plotting.plot_abx_rt_boxplot(path, results_dir=tmp_path)
 
 
 # --------------------------------------------------------- reference line
