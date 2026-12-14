@@ -412,7 +412,8 @@ Numbers are never reused. Closed items are struck through; long ones move to `cl
      Where: `whispy/screens.py:96` (`screen['reference'] = _plain(scheduled['reference'])`); `tests/test_screens.py:319` asserts the type and passes without the line.
      Fix direction: a test that gives `mushra_screens` a NumPy scalar reference and asserts a plain value.
      Repro: `tests_mutate_2.py 7`.
-   - **C13. `tests/test_notebooks.py` only refuses the word `host` above the welcome cell, so a window opened there another way passes.** [read only]
+   - ~~**C13. `tests/test_notebooks.py` only refuses the word `host` above the welcome cell, so a window opened there another way passes.**~~ [read only] **DONE** (branch `night/notebook-window-check`, 2026-12-14)
+     The cells above the welcome cell may not call a class of `whispy.ui.__all__`, a function of `whispy.runners.__all__` or `.run(`; a parametrized test inserts such a call into an in-memory copy of each full experiment.
      Where: `tests/test_notebooks.py:68` (`assert "host" not in cell`).
      A cell with `InfoWindow("Please wait")` above the welcome cell has no `host` and is none of the four checked calls.
      Fix direction: also refuse the window classes and the run functions (`InfoWindow(`, `Questionnaire(`, `ExperimentHost(`, `run_`) in those cells.
