@@ -129,7 +129,7 @@ Numbers are never reused. Closed items are struck through; long ones move to `cl
      `threshold()` is 1.67; the line at y = 1.67 is nearest to the label `diff_1dB`, and the level at that index is `diff_4dB`.
      Fix direction: for non-numeric levels plot `level_index` and label the ticks with the level names in config order; the numeric plot, the reversal markers and the signature must not move.
      Repro: `staircase_plot.py`.
-   - **A11. A staircase config whose `trial.levels` contains `trial.standard` loads without an error, and at that level every button is the correct answer.** [reproduced; re-run]
+   - ~~**A11. A staircase config whose `trial.levels` contains `trial.standard` loads without an error, and at that level every button is the correct answer.**~~ **DONE** (branch `night/staircase-standard-in-levels`, 2026-12-14): `Staircase.from_config` with the default `build_screen` raises a `ValueError` that names the level (ids compared as text); `tests/test_staircase.py`; repro section `standard` now stops at load time.
      Where: `whispy/staircase.py:163` (`from_config` does not compare the levels with the standard), `whispy/screens.py:275` (`staircase_screen`), `whispy/ui/n_afc.py:691` (`correct_bool` compares stimulus ids).
      `standard: 1`, `levels: [1, 2, 3, 4]`: the screen is `test: [1, 1, 1]`, `correct_bool` is `True` for each of the 3 buttons, and a simulated run that starts there stays there for 20 of 20 trials with 0 reversals and threshold `None`.
      `check_stimuli` does not object.
