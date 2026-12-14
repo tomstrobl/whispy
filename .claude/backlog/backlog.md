@@ -58,7 +58,7 @@ Numbers are never reused. Closed items are struck through; long ones move to `cl
 
    **Group A: a participant or a researcher can meet it through the notebooks and the YAML.**
 
-   - **A1. A run whose window is closed or not visible finishes at once and returns, and autosaves, one unanswered row per trial; a staircase counts each of them as a wrong answer.** [reproduced; re-run]
+   - ~~**A1. A run whose window is closed or not visible finishes at once and returns, and autosaves, one unanswered row per trial; a staircase counts each of them as a wrong answer.**~~ **DONE** (branch `night/closed-window-ends-run`, 2026-12-14: both routes now raise `whispy.WindowClosedError` with 0 unanswered rows returned or autosaved) [reproduced; re-run]
      Where: `whispy/ui/base.py:493` (`wait_until_closed` returns when the host is not visible), `:535` (`closeEvent` quits the blocked loop), `whispy/runners.py:123` (`_run_screens` takes the return as a completed screen).
      Route 1: `debug=True` and a click on the close button during a trial.
      Route 2: a test cell that is run again after the thank-you cell closed the host.
