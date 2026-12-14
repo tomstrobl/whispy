@@ -135,7 +135,7 @@ Numbers are never reused. Closed items are struck through; long ones move to `cl
      `check_stimuli` does not object.
      Fix direction: `Staircase.from_config` (default `build_screen` only) raises a `ValueError` that names the level; a custom `build_screen` stays free.
      Repro: `staircase_checks.py standard`.
-   - **A12. An empty stimulus id (`standard:` or a pair's `a:` with no value) passes the pre-flight check and the screen builder, and the participant then gets silent intervals.** [reproduced; re-run for the check, the builders and `SoundDevice.play(None)`; read only for the UI catching the error]
+   - ~~**A12. An empty stimulus id (`standard:` or a pair's `a:` with no value) passes the pre-flight check and the screen builder, and the participant then gets silent intervals.**~~ **DONE** (branch `night/empty-stimulus-id-refused`, 2026-12-14) [reproduced; re-run for the check, the builders and `SoundDevice.play(None)`; read only for the UI catching the error]
      Where: `whispy/screens.py:312` (`staircase_screen` tests `key not in trial`, not the value), `abx_screens` (`:101`, the pair check), `whispy/utils/stimuli_checks.py` (`_used_stimulus_ids`).
      `trial.standard:` empty in `configs/staircase_n_afc.yml`: `check_stimuli(strict=True)` prints "All good: ... all 11 stimulus ids the experiment uses are defined", and the first screen is `test: [None, None, 12]`, so the target is the only interval with sound.
      `a:` empty in one ABX pair: "all 1 stimulus ids ... are defined", and the screen is `{'a': None, 'b': 2, 'x': None}`.
