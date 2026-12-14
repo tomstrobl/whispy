@@ -69,6 +69,8 @@ OSCHandler:
 #
 # Each question carries:
 #   id                 -> results column `question` (defaults to q1, q2, ...)
+#                         and must be unique within one list (a repeated id
+#                         is refused at load time)
 #   prompt             -> the wording above the scale (markdown)
 #   scale_type         -> free label recorded in the results (e.g. likert,
 #                         continuous); purely descriptive

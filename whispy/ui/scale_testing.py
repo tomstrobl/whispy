@@ -26,6 +26,7 @@ import pandas as pd
 from whispy.interfaces import StimuliHandler, SoundDevice
 from whispy.utils import load_design, read_config
 from whispy.utils._markdown import format_markdown
+from whispy.utils._question_ids import check_unique_question_ids
 
 from .base import _BaseUIWindow, build_progress_widget, require_stimuli_handler
 from .info_window import InfoWindow
@@ -340,7 +341,13 @@ class ScaleTest(_BaseUIWindow):
         scale, a broken ``scale_range`` to ``[1, 5]``, an unknown
         ``interaction_method`` to ``"buttons"`` — so a misconfigured question
         can never prevent the experiment window from opening.
+
+        The one exception is a repeated question ``id``: the two questions
+        would share one answer, so it raises a ``ValueError`` that names the
+        id. :func:`whispy.scale_test_screens` raises the same error at load
+        time.
         """
+        check_unique_question_ids(raw)
         specs: List[_QuestionSpec] = []
         for index, question in enumerate(raw or [], start=1):
             if not isinstance(question, dict):

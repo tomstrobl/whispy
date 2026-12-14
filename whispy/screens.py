@@ -21,6 +21,7 @@ import random
 from typing import Any, Dict, List, Union
 
 from .experiment_scheduler import ExperimentScheduler
+from .utils._question_ids import check_unique_question_ids
 from .utils.config import read_config
 
 __all__ = [
@@ -230,7 +231,9 @@ def scale_test_screens(
     Raises
     ------
     ValueError
-        If ``trial.task`` or ``experiment:`` is missing.
+        If ``trial.task`` or ``experiment:`` is missing, or if a question
+        list (``questions:`` or one in ``per_stimulus_questions``) holds one
+        question ``id`` twice.
     """
     cfg = read_config(config)
     trial = _block(cfg, 'trial', 'scale_test_screens')
@@ -244,6 +247,13 @@ def scale_test_screens(
     own_questions = cfg.get('per_stimulus_questions')
     if not isinstance(own_questions, dict):
         own_questions = None
+
+    # ScaleTest keeps one answer per question id: refuse a repeated id here,
+    # before a window opens, and not when the participant reaches the screen.
+    check_unique_question_ids(cfg.get('questions'), 'questions')
+    for stimulus, questions in (own_questions or {}).items():
+        check_unique_question_ids(
+            questions, f'per_stimulus_questions: {stimulus}')
 
     screens = []
     scheduler = ExperimentScheduler(
