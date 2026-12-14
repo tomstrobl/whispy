@@ -200,7 +200,7 @@ def _course(
                     section_changed = \
                         experimental_course[-1]["section"] != s_idx
                     # ignore section change at the start of a new block
-                    section_changed = section and not block_changed
+                    section_changed = section_changed and not block_changed
                 else:
                     # beginning of the experiment
                     block_changed, section_changed = (True, True)
