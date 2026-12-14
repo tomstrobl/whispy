@@ -109,7 +109,7 @@ Numbers are never reused. Closed items are struck through; long ones move to `cl
      `tests/test_experiment_scheduler.py:50` converts every id with `int(c)`, so the suite cannot see it.
      Fix direction: shuffle indices and not values (`[conditions[i] for i in rng.permutation(n_conditions)]`); this changes the order a given seed gives, so decide if that is acceptable.
      Repro: `scheduler_mixed_ids_e2e.py` and `scheduler_checks.py mixed`.
-   - **A8. A repeated id loses an answer without a message: a stimulus that is twice in one MUSHRA section gets the same rating in both rows, and two ScaleTest questions with the same `id` share one answer.** [reproduced; re-run]
+   - ~~**A8. A repeated id loses an answer without a message: a stimulus that is twice in one MUSHRA section gets the same rating in both rows, and two ScaleTest questions with the same `id` share one answer.**~~ **DONE** (branch `night/mushra-duplicate-ids`, 2026-12-14): MUSHRA rows are read by tile, a repeated question id raises a `ValueError` in `scale_test_screens` and in `ScaleTest`.
      Where: `whispy/ui/drag_and_drop_mushra.py:360-362` (`get_results`: `ratings` is a dict keyed by stimulus id); `whispy/ui/scale_testing.py:193` (`_answers` keyed by `qid`), `:370` (ids taken from the config with no uniqueness check).
      MUSHRA, `test: [2, 3, 2]`, tiles at 0.128, 0.368, 0.608: the rows are `(2, 0.608), (3, 0.368), (2, 0.608)`, so 1 of 3 ratings is wrong.
      A hidden reference (`reference: 1, test: [1, 2, 3]`) is correct in 3 of 3 rows.
