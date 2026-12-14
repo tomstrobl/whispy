@@ -271,7 +271,7 @@ Numbers are never reused. Closed items are struck through; long ones move to `cl
      The shipped N-AFC notebooks use `loop=False`; a notebook built from the MUSHRA one (`loop=True`) with `test.autoplay: true` meets it.
      Fix direction: stop the handler when the stimulus ends during the run-through, or play the run-through without the loop; manual clicks and the `loop=False` timing must not move.
      Repro: `audio_autoplay_loop.py`.
-   - **B3. A failing `stop()` or `play()` on a MUSHRA tile raises inside a Qt slot: in a kernel every tile switch prints a traceback, and in plain Python the process aborts.** [reproduced; re-run with an `excepthook`; the abort in plain Python was run by the hunter only]
+   - ~~**B3. A failing `stop()` or `play()` on a MUSHRA tile raises inside a Qt slot: in a kernel every tile switch prints a traceback, and in plain Python the process aborts.**~~ **DONE** (branch `night/mushra-tile-playback-guard`, 2026-12-14) [reproduced; re-run with an `excepthook`; the abort in plain Python was run by the hunter only]
      Where: `whispy/ui/drag_and_drop_mushra.py:258` (`_on_tile_deactivated`, `stop` with no guard) and `:252` (`_on_tile_activated`, `play` with no guard; A7 shows its `KeyError`).
      With a stub whose `stop` raises: 3 tiles and Continue give 3 tracebacks to the hook, and the trial is still released.
      `tests/test_playback_stop.py::test_raising_stop_never_blocks_trial_end` does not cover this path.
