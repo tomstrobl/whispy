@@ -5,9 +5,13 @@ participant sees anything: every cell that can fail on the config runs before
 the cell that opens the shared experiment window.
 """
 import json
+import re
 from pathlib import Path
 
 import pytest
+
+import whispy.runners
+import whispy.ui
 
 EXAMPLES = Path(__file__).resolve().parents[1] / "examples"
 NOTEBOOKS = sorted(EXAMPLES.glob("*.ipynb"))
@@ -20,6 +24,10 @@ BUILT_FROM_THE_CONFIG = {
     "full_experiment_staircase_n_afc.ipynb": [
         "whispy.Staircase.from_config(", "whispy.simulate_staircase("],
 }
+# a call that opens a window or shows a screen: every UI class, every run
+# function and `Staircase.run`
+OPENS_A_WINDOW = re.compile(r"\b(?:{})\s*\(|\.run\s*\(".format(
+    "|".join(whispy.ui.__all__ + whispy.runners.__all__)))
 
 
 def code_cells(path):
@@ -27,6 +35,16 @@ def code_cells(path):
         cells = json.load(file)["cells"]
     return ["".join(cell["source"]) for cell in cells
             if cell["cell_type"] == "code"]
+
+
+def window_calls(cell):
+    """Return the calls in a code cell that open a window or show a screen."""
+    return OPENS_A_WINDOW.findall(cell)
+
+
+def window_calls_before(cells, window):
+    """Return the window calls in the cells above the cell `window`."""
+    return [call for cell in cells[:window] for call in window_calls(cell)]
 
 
 def first_cell_with(cells, text):
@@ -63,9 +81,11 @@ def test_a_full_experiment_checks_everything_before_it_opens_the_window(path):
     setup = cells[first_cell_with(cells, before[0])]
     assert setup.index(before[0]) < setup.index(before[1])
 
-    # no cell before the window needs it, so an error there shows its own message
+    # no cell before the window needs it or opens a window of its own, so an
+    # error there shows its own message and no window is left open
     for cell in cells[:window]:
         assert "host" not in cell
+    assert window_calls_before(cells, window) == []
     # and the screens for the participant come after it, in this order
     order = [first_cell_with(cells, text) for text in (
         "InfoWindow(welcome['message']", "Questionnaire(questionnaire=",
@@ -78,3 +98,36 @@ def test_a_full_experiment_checks_everything_before_it_opens_the_window(path):
 def test_a_full_experiment_follows_the_output_key(path):
     for cell in code_cells(path):
         assert "SoundDevice(" not in cell
+
+
+@pytest.mark.parametrize("call", [
+    'InfoWindow("Please wait")',
+    "Questionnaire(questionnaire=consent)",
+    "ExperimentHost()",
+    "whispy.run_abx(screens, handler, cfg)",
+    "results = whispy.run_mushra(screens, handler, cfg)",
+    "whispy.run_scale_test(screens, handler, cfg)",
+    "whispy.run_staircase(staircase, handler, cfg)",
+    "staircase.run(run_trial)",
+    "NAFC(screen, handler, cfg)",
+])
+@pytest.mark.parametrize("path", FULL_EXPERIMENTS, ids=lambda path: path.name)
+def test_a_window_above_the_welcome_cell_is_found(path, call):
+    cells = code_cells(path)
+    window = first_cell_with(cells, "ExperimentHost()")
+    assert window_calls_before(cells, window) == []
+
+    # an in-memory copy with one more cell above the welcome cell
+    cells.insert(1, "# a note for the participant\n" + call + "\n")
+    assert window_calls_before(cells, window + 1) != []
+
+
+@pytest.mark.parametrize("text", [
+    "from whispy.ui import ExperimentHost, InfoWindow",
+    "# run_staircase opens the window later",
+    "sim = whispy.simulate_staircase(cfg, seed=0)",
+    "screens = whispy.abx_screens(cfg)",
+    "staircase = whispy.Staircase.from_config(cfg)",
+])
+def test_a_setup_line_is_not_a_window_call(text):
+    assert window_calls(text) == []
