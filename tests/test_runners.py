@@ -421,17 +421,21 @@ def test_staircase_after_trial_and_custom_run_trial(staircase_setup, host):
     assert parents == [host] * 5
 
 
+@pytest.mark.parametrize("error", [RuntimeError, KeyboardInterrupt])
 @pytest.mark.parametrize("with_parent", [True, False])
 def test_staircase_error_closes_the_window_and_keeps_the_history(
-        staircase_setup, opened_hosts, host, pump, with_parent):
+        staircase_setup, opened_hosts, host, pump, error, with_parent):
     path, handler = staircase_setup
     staircase = whispy.Staircase.from_config(path)
     answers = iter([True, True])
 
     def failing_trial(screen, parent):
-        return next(answers)     # StopIteration on the third trial
+        try:
+            return next(answers)
+        except StopIteration:    # the third trial fails
+            raise error("stop") from None
 
-    with pytest.raises(StopIteration):
+    with pytest.raises(error):
         whispy.run_staircase(staircase, handler, path, run_trial=failing_trial,
                              parent=host if with_parent else None)
     pump()
