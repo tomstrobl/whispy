@@ -352,7 +352,7 @@ Numbers are never reused. Closed items are struck through; long ones move to `cl
      5 breaks pass: the gate off; `is_active()` dropped from the gate; `is_active()` always `True`; a hidden question keeps its answer; the `depends_on` values ignored.
      Fix direction: a `tests/test_questionnaire.py` with an inline questionnaire, driven headless, that asserts the gate, the hidden-and-required case and the result rows.
      Repro: `tests_mutate.py 0 1 2 12 13`.
-   - **C2. Three gates can lose one half and the suite passes: ABX without X played, ScaleTest without the stimulus played, MUSHRA without every tile activated.** [reproduced; re-run]
+   - ~~**C2. Three gates can lose one half and the suite passes: ABX without X played, ScaleTest without the stimulus played, MUSHRA without every tile activated.**~~ **DONE** (branch `night/gate-half-tests`, 2026-12-14: `tests/test_gate_parts.py` kills `tests_mutate.py 3 4 7 8 9`)
      Where: `whispy/ui/abx.py:568` (`_all_played`), `whispy/ui/scale_testing.py:868-870` (`_all_complete`), `whispy/ui/drag_and_drop_mushra.py:326` (`_on_continue_clicked`).
      Breaks 4, 7 and 9 pass; the ABX gate fully off (3) is caught.
      Fix direction: one test per missing part (play two of three, submit, assert the trial is still open), for each of the three UIs.
