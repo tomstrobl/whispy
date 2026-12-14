@@ -173,7 +173,8 @@ Numbers are never reused. Closed items are struck through; long ones move to `cl
      The rule "every cell that can fail on the config runs before the welcome cell" does not cover the questionnaire configs.
      Fix direction: one package function that validates a questionnaire config (types, the indexed `ui:` keys), called in the setup cell before the host opens.
      Repro: `questionnaire_checks.py`, section 3.
-   - **A18. A participant id made of digits is counted as a fallback number, the id `9999` makes every later save without an id fail, and a second experiment named `abx_2` moves the numbers of `abx`.** [reproduced; re-run for `save_results`; read only for `ResultsAutosaver` and for the notebook route]
+   - ~~**A18. A participant id made of digits is counted as a fallback number, the id `9999` makes every later save without an id fail, and a second experiment named `abx_2` moves the numbers of `abx`.**~~ **DONE** (branch `night/results-fallback-number-pattern`, 2026-12-14) [reproduced; re-run for `save_results`; read only for `ResultsAutosaver` and for the notebook route]
+    Fixed with a strict pattern and the smallest free number in place of the highest plus one, since a 4-digit id file has exactly the fallback shape.
      Where: `whispy/utils/results.py:71` (the pattern in `_next_number`), called from `_resolve_results_path` (`:115`).
      After a save with `participant_id="0412"` the next save without an id is `abx_0413_...` (expected `abx_0001_...`).
      After `participant_id="9999"`, `save_results(df, "abx", d)` raises `ValueError: fallback index for 'abx' exceeded 4 digits`; in a building block that comes at the save cell, after the run.

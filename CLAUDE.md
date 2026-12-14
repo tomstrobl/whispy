@@ -138,7 +138,7 @@ MUSHRA and ScaleTest accumulate: pass the running DataFrame back in.
 
 ## Results and plots
 
-- `save_results(results, name, results_dir="results", participant_id=None)` writes `<name>_<id>_<YYYYMMDD_HHMMSS>.csv`, or `<name>_<NNNN>_<timestamp>.csv` with an iterating number when there is no id. It never overwrites.
+- `save_results(results, name, results_dir="results", participant_id=None)` writes `<name>_<id>_<YYYYMMDD_HHMMSS>.csv`, or `<name>_<NNNN>_<timestamp>.csv` with the smallest number not yet used for that name when there is no id. It never overwrites.
 - `ResultsAutosaver(name, participant_id=...)` reserves that path at construction; `save(results)` rewrites it atomically after each trial. In the full experiments it is the results file. `Staircase.run(run_trial, after_trial=autosaver.save)` hooks it into the staircase.
 - `results_dir` is relative to the working directory. Notebooks run from `examples/`, so files land in `examples/results/`.
 - The participant id is an in-memory value built by `participant_id_from_consent()` from the consent questionnaire's `pid_1`..`pid_4` answers. It appears only in file names: no state file, no results column.
