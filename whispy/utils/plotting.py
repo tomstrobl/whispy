@@ -80,7 +80,12 @@ class Plotting:
         results_dir: str = 'results',
         dpi: int = 300,
     ) -> Path:
-        """Save a figure as ``<results_dir>/plots/<name>_<timestamp>.png``."""
+        """Save a figure as ``<results_dir>/plots/<name>_<timestamp>.png``.
+
+        An existing file is never overwritten: a second plot with the same
+        name in the same second gets ``_2``, the next ``_3``, and so on, as
+        :func:`~whispy.utils.save_results` does for CSVs.
+        """
         if fig is None:
             fig = plt.gcf()
         if results_dir is None:
@@ -92,6 +97,10 @@ class Plotting:
         folder.mkdir(parents=True, exist_ok=True)
         timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
         path = folder / f"{name}_{timestamp}.png"
+        counter = 2
+        while path.exists():
+            path = folder / f"{name}_{timestamp}_{counter}.png"
+            counter += 1
         fig.savefig(path, dpi=dpi, bbox_inches="tight")
         return path
 
