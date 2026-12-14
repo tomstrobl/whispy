@@ -234,6 +234,8 @@ with a clear error that lists every violation):
 
 - **WAV format.**
 - **Not empty** - every file must hold at least one sample.
+- **Complete files** - a file cut off during a copy (it holds fewer samples
+  than its header declares) is refused; copy it again.
 - **No clipping** - every sample must stay below full scale
   (|amplitude| < 1). Normalize with some headroom, e.g. to a peak of ~0.7.
 - **One sampling rate for all files** - you can't mix 44.1 kHz and 48 kHz in
@@ -242,7 +244,7 @@ with a clear error that lists every violation):
 
 The setup cell of every test notebook runs a **pre-flight check**,
 `whispy.utils.check_stimuli(config_path, stimuli_dir, strict=True)`.
-It lists every file with its sampling rate and peak level, flags problems, and
+It lists every file with its sampling rate, duration and peak level, flags problems, and
 stops the notebook before anything is played if the stimulus set is not ready.
 Run the setup cell after any change to your stimuli, *before* seating a
 participant.

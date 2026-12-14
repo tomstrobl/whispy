@@ -126,6 +126,42 @@ def test_every_problem_is_collected_not_only_the_first(good_set):
     assert len(problems) == 3  # clipping, missing file, mixed rates
 
 
+def cut_off_copy(folder, name, fraction):
+    """Keep only ``fraction`` of a WAV's sample data, as a broken copy does."""
+    raw = (folder / name).read_bytes()
+    data = raw.index(b"data") + 8
+    (folder / name).write_bytes(raw[:data + int((len(raw) - data) * fraction)])
+
+
+@pytest.mark.parametrize("subtype", ["PCM_16", "DOUBLE"])
+@pytest.mark.parametrize("fraction", [0.5, 0.01])
+def test_cut_off_file_is_a_problem(good_set, subtype, fraction):
+    cfg, folder = good_set
+    signal = pf.Signal(0.1 * np.ones(44100), 44100)
+    pf.io.write_audio(signal, folder / "b.wav", subtype=subtype)
+    cut_off_copy(folder, "b.wav", fraction)
+    entries, problems = _load_audio_stimuli(cfg["SoundDevice"], folder)
+    assert len(problems) == 1
+    assert "id 'b': b.wav is cut off" in problems[0]
+    assert "of the 44100 samples" in problems[0]
+    assert "of 1.000 s" in problems[0]
+    assert entries[1].cut_off and not entries[0].cut_off
+
+
+def test_complete_file_with_extra_chunks_is_not_cut_off(good_set):
+    cfg, folder = good_set
+    raw = (folder / "b.wav").read_bytes()
+    # an odd-sized chunk before the data chunk needs its pad byte skipped
+    extra = b"LIST" + (3).to_bytes(4, "little") + b"abc\0"
+    data = raw.index(b"data")
+    patched = raw[:data] + extra + raw[data:]
+    size = (len(patched) - 8).to_bytes(4, "little")
+    (folder / "b.wav").write_bytes(patched[:4] + size + patched[8:])
+    entries, problems = _load_audio_stimuli(cfg["SoundDevice"], folder)
+    assert problems == []
+    assert entries[1].signal.n_samples == 441
+
+
 def test_empty_block_is_a_problem(tmp_path):
     for block in ({}, None, ["a.wav"]):
         entries, problems = _load_audio_stimuli(block, tmp_path)
@@ -185,6 +221,17 @@ def test_check_fails_and_lists_file_problems(good_set, capsys):
     out = capsys.readouterr().out
     assert "<-- CLIPPING" in out and "MISSING" in out
     assert "NOT ready" in out and "All good" not in out
+
+
+def test_check_fails_for_a_cut_off_file_and_shows_durations(good_set,
+                                                           capsys):
+    cfg, folder = good_set
+    cut_off_copy(folder, "b.wav", 0.5)
+    assert check_stimuli(cfg, folder) is False
+    out = capsys.readouterr().out
+    assert "0.010 s" in out  # a.wav, complete: 441 samples
+    assert "0.005 s" in out and "<-- CUT OFF" in out
+    assert "b.wav is cut off" in out and "NOT ready" in out
 
 
 @pytest.mark.parametrize("extra, where", [
@@ -353,6 +400,13 @@ def test_sounddevice_names_a_file_without_samples(good_set):
     message = str(error.value)
     assert "id 'b': b.wav has no samples" in message
     assert "clips" in message  # the other files are still checked
+
+
+def test_sounddevice_refuses_a_cut_off_file(good_set):
+    cfg, folder = good_set
+    cut_off_copy(folder, "a.wav", 0.5)
+    with pytest.raises(ValueError, match="a.wav is cut off"):
+        SoundDevice(stimuli=cfg, base_dir=folder)
 
 
 def test_sounddevice_and_check_agree(good_set):

@@ -1,8 +1,8 @@
 """Load-time checks of a stimulus set.
 
 One place holds the rules a stimulus set must meet (every file exists and
-holds samples, no clipping, one sampling rate, every id an experiment uses is
-defined):
+holds samples, is complete, no clipping, one sampling rate, every id an
+experiment uses is defined):
 
 - :func:`_load_audio_stimuli` reads the WAVs of a ``SoundDevice:`` block and
   collects every problem instead of stopping at the first one.
@@ -34,11 +34,71 @@ class _AudioStimulus:
     peak: Optional[float] = None
     missing: bool = False
     empty: bool = False
+    cut_off: bool = False
 
     @property
     def clips(self) -> bool:
         """Whether the file reaches or exceeds full scale."""
         return self.peak is not None and self.peak >= 1
+
+
+def _wav_header_frames(path: Path) -> Optional[int]:
+    """Return the frame count a WAV's ``data`` chunk header declares.
+
+    ``soundfile`` (and so ``pyfar``) quietly reads only the frames present in
+    a file that was cut off during a copy, and its own frame count follows
+    what is present, not what the header declares. This reads the RIFF
+    chunks directly.
+
+    Returns
+    -------
+    int or None
+        The declared frame count, or ``None`` if the file is no plain RIFF
+        WAV or its header gives no usable size (``RF64``, a streaming
+        placeholder size), so that nothing can be compared.
+    """
+    try:
+        with open(path, "rb") as file:
+            if file.read(4) != b"RIFF":
+                return None
+            file.seek(8)
+            if file.read(4) != b"WAVE":
+                return None
+            block_align = None
+            while True:
+                header = file.read(8)
+                if len(header) < 8:
+                    return None
+                chunk_id = header[:4]
+                size = int.from_bytes(header[4:], "little")
+                if chunk_id == b"fmt " and size >= 14:
+                    fmt = file.read(14)
+                    block_align = int.from_bytes(fmt[12:14], "little")
+                    file.seek(size - 14 + (size % 2), 1)
+                elif chunk_id == b"data":
+                    if not block_align or size == 0xFFFFFFFF:
+                        return None
+                    return size // block_align
+                else:
+                    file.seek(size + (size % 2), 1)
+    except OSError:
+        return None
+
+
+def _cut_off_problem(path: Path, signal: pf.Signal) -> Optional[str]:
+    """Describe a WAV that holds fewer frames than its header declares.
+
+    Returns ``None`` for a complete file, else one report line without the
+    stimulus id.
+    """
+    declared = _wav_header_frames(path)
+    read = signal.n_samples
+    if declared is None or read >= declared:
+        return None
+    rate = signal.sampling_rate
+    return (f"{path.name} is cut off: it holds {read} of the {declared} "
+            f"samples its header declares ({read / rate:.3f} s of "
+            f"{declared / rate:.3f} s); copy the file again")
 
 
 def _load_audio_stimuli(
@@ -59,8 +119,10 @@ def _load_audio_stimuli(
         for a file that could not be loaded or holds no samples.
     problems : list of str
         One readable line per problem: a malformed entry, a missing or
-        unreadable file, a file without samples, a clipping file
-        (``max(abs(sample)) >= 1``), and mixed sampling rates. Empty if the set is fine.
+        unreadable file, a file without samples, a file cut off before the
+        end its header declares, a clipping file
+        (``max(abs(sample)) >= 1``), and mixed sampling rates. Empty if the
+        set is fine.
     """
     entries: List[_AudioStimulus] = []
     problems: List[str] = []
@@ -105,6 +167,10 @@ def _load_audio_stimuli(
             problems.append(
                 f"id {stimulus_id!r}: {entry.file} clips "
                 f"(peak={entry.peak:.3f}, must be < 1)")
+        cut_off = _cut_off_problem(path, signal)
+        if cut_off:
+            entry.cut_off = True
+            problems.append(f"id {stimulus_id!r}: {cut_off}")
 
     rates = sorted({e.sampling_rate for e in entries
                     if e.sampling_rate is not None})
@@ -201,7 +267,8 @@ def check_stimuli(
     ``output:`` key like ``whispy.interfaces.build_stimuli_handler``:
 
     - ``output: sounddevice`` (default): every file under ``SoundDevice:``
-      exists in ``stimuli_dir``, can be read, holds samples, does not clip
+      exists in ``stimuli_dir``, can be read, holds samples, is not cut off
+      before the end its header declares, does not clip
       (``max(abs(sample)) < 1``), and all files share one sampling rate.
     - ``output: osc``: every entry under ``OSCHandler.stimuli`` has an
       ``address``. There are no files to check.
@@ -275,8 +342,12 @@ def check_stimuli(
                     print(f"{label}UNREADABLE   {entry.file or ''}")
                 else:
                     flag = "  <-- CLIPPING" if entry.clips else ""
+                    if entry.cut_off:
+                        flag += "  <-- CUT OFF"
+                    duration = entry.signal.n_samples / entry.sampling_rate
                     print(f"{label}{entry.sampling_rate:g} Hz  "
-                          f"peak={entry.peak:.3f}  {entry.file}{flag}")
+                          f"{duration:.3f} s  peak={entry.peak:.3f}  "
+                          f"{entry.file}{flag}")
 
     elif output == "osc":
         block_name = "OSCHandler.stimuli:"
