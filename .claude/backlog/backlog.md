@@ -25,23 +25,17 @@ Numbers are never reused. Closed items are struck through; long ones move to `cl
    The three constructors fall back to `SoundDevice()` (`n_afc.py:99`, `abx.py:97`, `drag_and_drop_mushra.py:108`), and `SoundDevice()` without arguments raises `ValueError: SoundDevice needs a stimuli config: pass stimuli=<path or dict> ...` (run `python -c "from whispy.interfaces import SoundDevice; SoundDevice()"` in `whispy-dev`). The signature says `Optional[...] = None`, so the default promises something it cannot do.
    Done when: the argument is required, or the fallback raises an error that names the UI and tells the caller to pass `build_stimuli_handler(config, stimuli_dir)`; a test asserts the message.
 
-6. **The full experiments check and load the stimuli only after the welcome and consent screens, so a bad stimulus set fails with a participant already seated.**
-   Source: moving `check_stimuli` into the package, 2026-12-08, reading the notebooks.
-   In all four `full_experiment_*.ipynb` the setup cell (`check_stimuli(...)`, then the handler) comes after the welcome cell and the consent cell, so "Run All" shows two screens to the participant before a missing or clipping file stops the run. The setup cell now closes the host on an error, but the session is still lost.
-   Done when: every full experiment reads its config, runs `check_stimuli(..., strict=True)` and builds the handler before the welcome cell opens the `ExperimentHost`, and the notebook text says so.
+6. ~~**The full experiments check and load the stimuli only after the welcome and consent screens, so a bad stimulus set fails with a participant already seated.**~~
+   Closed 2026-12-14 on `check-before-welcome`: in all four full experiments the welcome and consent cells moved below the setup, the screen building and the staircase dry run, so no window is open while the config and the stimuli are checked; the `try`/`host.close()` guards of those cells are gone and a new section says so. With one WAV in three missing, each old notebook stopped after the welcome and consent screens and each new one stops in its first code cell. `tests/test_notebooks.py` holds the cell order. Needs a person: one run of each notebook from start to end.
 
 7. ~~**`building_block_scale_testing.ipynb` holds the whole notebook twice, so "Run All" runs the experiment twice and saves two files.**~~
    Closed 2026-12-13 on `screen-building-in-package`: the cells `st01` to `st12` are deleted, so the notebook holds each step once.
 
-8. **`full_experiment_scale_testing.ipynb` ignores the config's `output:` key: it builds `SoundDevice(...)` directly.**
-   Source: moving `check_stimuli` into the package, 2026-12-08, reading the notebooks.
-   The setup cell (id `st01`) calls `SoundDevice(config_path, stimuli_dir, loop=False)` where the building block and the other three full experiments call `build_stimuli_handler(...)`. With `output: osc` the notebook still plays WAVs, while `check_stimuli` in the same cell follows `output:` and checks the OSC entries. The intro table also lists only `SoundDevice:`.
-   Done when: the cell uses `build_stimuli_handler(config_path, stimuli_dir, loop=False)` and prints the output backend like the building block, and the intro table and the stimuli text match the building block's.
+8. ~~**`full_experiment_scale_testing.ipynb` ignores the config's `output:` key: it builds `SoundDevice(...)` directly.**~~
+   Closed 2026-12-14 on `check-before-welcome`: the setup cell uses `build_stimuli_handler(config_path, stimuli_dir, loop=False)` and prints the output backend; the intro table and the stimuli text match the building block's. With `output: osc` the cell builds an `OSCHandler`.
 
-9. **The welcome text of `full_experiment_abx.ipynb` repeats one paragraph four times.**
-   Source: moving `check_stimuli` into the package, 2026-12-08, reading the notebooks.
-   In the markdown cell "Welcome the participant" (id `2485ab4a06ba801d`) the paragraph "This cell also opens the **shared experiment window** ..." appears four times; the other full experiments have it once.
-   Done when: the paragraph appears once.
+9. ~~**The welcome text of `full_experiment_abx.ipynb` repeats one paragraph four times.**~~
+   Closed 2026-12-14 on `check-before-welcome`: the welcome text was rewritten with the cell move; the paragraph appears once.
 
 10. **On a 1920 x 1080 monitor the N-AFC screen is 5 px taller than the fullscreen window, so the progress bar touches the bottom edge and a shared window can leave fullscreen.**
    Source: session moving the run loops into the package, 2026-12-13, comparing screenshots of each test with and without a host.

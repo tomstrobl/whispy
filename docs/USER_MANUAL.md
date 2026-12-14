@@ -126,7 +126,7 @@ whispy/
 │   └── questionnaires/            (consent + survey questions)
 ├── examples/           ← the notebooks YOU run
 │   ├── building_block_<test>.ipynb   (minimal: just the test + saving)
-│   ├── full_experiment_<test>.ipynb  (welcome → consent → test → thank-you)
+│   ├── full_experiment_<test>.ipynb  (setup check → welcome → consent → test → thank-you)
 │   ├── demo_stimuli/                 (example WAVs for each demo)
 │   └── results/                      (your saved CSV files land here)
 └── whispy/             ← the Python package itself (you normally never touch it)
@@ -138,8 +138,9 @@ Each test exists in two notebook flavors:
   run the test, save results. Use this to try things out, and as the
   copy-paste source when assembling your own notebook.
 - **`full_experiment_<test>.ipynb`** - the version you run with a real
-  participant: welcome screen → consent questionnaire (which creates an
-  anonymous participant ID) → the test → thank-you screen.
+  participant: a check of the config and the stimuli with no window open →
+  welcome screen → consent questionnaire (which creates an anonymous
+  participant ID) → the test → thank-you screen.
 
 For a visual overview of how these pieces fit together (notebooks → configs →
 scheduler → UI windows → audio → results), see the architecture diagram in the
@@ -250,7 +251,11 @@ used in the trial plan has an entry with an `address` under
 
 ## 9. Running a real experiment with participants
 
-Use the `full_experiment_<test>.ipynb` notebook. It runs, in order:
+Use the `full_experiment_<test>.ipynb` notebook. It first **checks the
+setup** with no window open: it reads the config, runs the pre-flight check
+of the stimuli, builds the stimuli handler and builds the trial list. If
+anything is wrong, the notebook stops there with an error that says what to
+fix - before the participant sees anything. Then it runs, in order:
 
 1. **Welcome screen** - a fullscreen greeting; edit the text in
    `configs/welcome.yml` (markdown formatting works).
