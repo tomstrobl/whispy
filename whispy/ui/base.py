@@ -23,6 +23,10 @@ from whispy.utils import load_design
 # repeated widget construction in notebooks does not leave Qt without an app.
 _qapp: Optional[QApplication] = None
 
+# The largest value a Qt ``int`` argument (``resize``, ``setRange``, ...)
+# accepts; a larger Python int raises ``OverflowError`` in PyQt6.
+_QT_INT_MAX = 2**31 - 1
+
 
 def _enable_qt_gui_in_ipython() -> None:
     """Enable Qt6 integration when running inside an IPython kernel."""
@@ -234,8 +238,14 @@ def build_progress_widget(
     layout.addWidget(label)
 
     bar = QProgressBar(widget)
-    bar.setRange(0, total)
-    bar.setValue(current)
+    if total > _QT_INT_MAX:
+        # Qt cannot hold such a range: show the same fraction on a
+        # 0..1000 bar instead of raising mid-experiment.
+        bar.setRange(0, 1000)
+        bar.setValue(round(1000 * current / total))
+    else:
+        bar.setRange(0, total)
+        bar.setValue(current)
     bar.setTextVisible(False)
     bar.setFixedHeight(8)
     bar.setStyleSheet(
@@ -321,7 +331,15 @@ class _BaseUIWindow(QMainWindow):
         fallback: tuple[int, int],
         minimum_size: Optional[tuple[int, int]] = None,
     ) -> tuple[int, int, bool]:
-        """Resolve config-driven window sizing into concrete dimensions."""
+        """Resolve config-driven window sizing into concrete dimensions.
+
+        ``window_size`` is ``"fullscreen"`` or a ``[width, height]`` list in
+        px. Anything else, and a pair that is not two numbers (``.inf``
+        included), gives ``fallback``. A pair larger than the whole virtual
+        desktop (all monitors together) is clamped to it, since no part of
+        such a window could be shown and Qt cannot take a size beyond its
+        ``int`` range; every size that fits on the monitors is kept as given.
+        """
         if self._is_fullscreen_window_size(window_size):
             width, height = self._target_screen_size()
             return width, height, True
@@ -331,8 +349,12 @@ class _BaseUIWindow(QMainWindow):
             try:
                 width = int(window_size[0])
                 height = int(window_size[1])
-            except (TypeError, ValueError):
+            except (TypeError, ValueError, OverflowError):
                 width, height = fallback
+            else:
+                desktop = self._target_screen().virtualGeometry()
+                width = min(width, max(1, desktop.width()))
+                height = min(height, max(1, desktop.height()))
 
         if minimum_size is not None:
             width = max(int(minimum_size[0]), width)
@@ -365,7 +387,9 @@ class _BaseUIWindow(QMainWindow):
         try:
             x_pct = max(0.0, min(100.0, float(area_pct[0]))) / 100.0  # type: ignore[index]
             y_pct = max(0.0, min(100.0, float(area_pct[1]))) / 100.0  # type: ignore[index]
-        except (TypeError, ValueError, IndexError):
+        except Exception:
+            # Not an [x%, y%] pair (a mapping, a string, a number, ...):
+            # fill the window, bounded as above, instead of raising.
             x_pct = y_pct = 1.0
         width = max(min_w, min(max_w, int(win_w * x_pct)))
         height = max(min_h, min(max_h, int(win_h * y_pct)))
