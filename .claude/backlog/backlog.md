@@ -384,7 +384,7 @@ Numbers are never reused. Closed items are struck through; long ones move to `cl
      The step, reversal, stop, clamp, threshold and progress breaks are all caught, so backlog item 1 holds.
      Fix direction: a test that fakes `time.time` and asserts `rt` per trial; one parametrized test over the invalid constructor values; a value test of the default `p_correct`.
      Repro: `staircase_mutate.py` (about 2 minutes).
-   - **C8. No test notices when the conditions of a 2-condition section are no longer shuffled, or when an unseeded schedule is the same on every run.** [reproduced; re-run]
+   - ~~**C8. No test notices when the conditions of a 2-condition section are no longer shuffled, or when an unseeded schedule is the same on every run.**~~ **DONE** (branch `night/scheduler-two-condition-shuffle-test`, 2026-12-14: two tests in `tests/test_experiment_scheduler.py` catch both edits)
      Where: `tests/test_experiment_scheduler.py:163` (`test_each_level_is_really_randomized` uses a 3-condition section only); code under test `whispy/experiment_scheduler.py:194` and `:157`.
      `n_conditions > 1` changed to `> 2`: 548 passed, and every section of the shipped MUSHRA config has exactly 2 conditions.
      `random_seed = int(time.time())` changed to `random_seed = 0`: 548 passed.

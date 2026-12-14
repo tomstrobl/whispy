@@ -4,6 +4,7 @@ The schedule decides which stimuli a results row belongs to, so the tests
 build small inline ``experiment:`` blocks and check every screen.
 """
 import copy
+import time
 
 import pytest
 import yaml
@@ -180,6 +181,24 @@ def test_each_level_is_really_randomized():
     assert len({tuple(schedule(**{**FIXED, "randomize_conditions": True},
                                random_seed=seed)[0]["test"])
                 for seed in seeds}) > 1
+
+
+def test_a_section_of_2_conditions_is_shuffled_too():
+    # every section of the shipped MUSHRA config has exactly 2 conditions
+    orders = {tuple(schedule(one_section([1, 2]), randomize_conditions=True,
+                             random_seed=seed)[0]["test"])
+              for seed in range(20)}
+    assert orders == {(1, 2), (2, 1)}
+
+
+def test_an_unseeded_schedule_takes_its_seed_from_the_clock(monkeypatch):
+    def unseeded_at(now):
+        monkeypatch.setattr(time, "time", lambda: now)
+        return schedule()
+
+    # the same clock gives the same schedule, another clock another one
+    assert unseeded_at(1000.0) == unseeded_at(1000.0)
+    assert unseeded_at(1000.0) != unseeded_at(2000.0)
 
 
 # ---------------------------------------------------------------- splitting
