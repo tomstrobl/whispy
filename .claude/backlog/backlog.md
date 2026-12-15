@@ -8,7 +8,7 @@ Numbers are never reused. Closed items are struck through; long ones move to `cl
 <!-- Items start here. The first one added is 1. -->
 
 1. ~~**The staircase's adaptive rule is untested: a wrong step, reversal or stop would pass the suite and change every threshold.**~~
-   Closed 2026-12-14 on `staircase-rule-tests`: `tests/test_staircase.py` asserts `level_index`, `level`, `step` and `reversal` for every trial of hand-made tracks and the trial at which the run stops, for the rule in `configs/staircase_n_afc.yml` (stop at `max_reversals` and at `max_trials`) and for a 2-up/3-down rule, plus the threshold and the load-time rejection of a `start_index` outside the levels.
+   Closed 2026-12-14 on `staircase-rule-tests`: `tests/test_staircase.py` asserts `level_index`, `level`, `step` and `reversal` for every trial of hand-made tracks and the trial at which the run stops, for the rule in `configs/staircase_n_afc.yml` (stop at `max_reversals` and at `max_trials`) and for a 3-up/3-down rule, plus the threshold and the load-time rejection of a `start_index` outside the levels.
 
 2. ~~**`ExperimentScheduler` has no test of its own: randomization, block and section flags, progress and screen splitting are unchecked, and they decide which stimuli a results row belongs to.**~~
    Closed 2026-12-14 on `staircase-rule-tests`: `tests/test_experiment_scheduler.py` builds schedules from inline `experiment:` lists and asserts, with and without randomization, that each condition appears exactly once, the flags and `progress` on every screen, and the split of 8 conditions into two screens.
