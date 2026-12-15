@@ -4,10 +4,32 @@ from datetime import datetime
 from pathlib import Path
 from typing import Optional, Union
 
+import math
+
 import matplotlib.pyplot as plt
 import pandas as pd
+from matplotlib.ticker import MaxNLocator
 
 from .summaries import _correctness, _load, _parse_bool, wilson_interval
+
+
+def _threshold_label(threshold: float, tick_names: Optional[dict]) -> str:
+    """Legend text for the staircase threshold line.
+
+    For numeric levels the threshold is a level value and is shown as a
+    number. For named levels it is a mean level index, which means nothing
+    to a reader, so the label names the level it is on or the two levels
+    it lies between. An index outside the shown levels falls back to the
+    number.
+    """
+    if tick_names:
+        lower, upper = math.floor(threshold), math.ceil(threshold)
+        if lower == upper and lower in tick_names:
+            return f"Estimated threshold (at {tick_names[lower]})"
+        if lower in tick_names and upper in tick_names:
+            return (f"Estimated threshold (between {tick_names[lower]} "
+                    f"and {tick_names[upper]})")
+    return f"Estimated threshold ({threshold:.2f})"
 
 
 class Plotting:
@@ -346,9 +368,10 @@ class Plotting:
                 color="tab:orange",
                 linestyle="--",
                 linewidth=1.5,
-                label=f"Estimated threshold ({threshold:.2f})",
+                label=_threshold_label(threshold, tick_names),
             )
 
+        ax.xaxis.set_major_locator(MaxNLocator(integer=True))
         ax.set_xlabel("trial")
         ax.set_ylabel("level")
         if title:

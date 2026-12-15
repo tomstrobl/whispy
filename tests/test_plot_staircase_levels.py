@@ -110,3 +110,42 @@ def test_numeric_levels_plot_the_level_values_as_before():
     reversals = results[results["reversal"].astype(bool)]
     assert offsets[:, 1].tolist() == reversals["level"].tolist()
     assert _threshold_y(ax) == pytest.approx(staircase.threshold())
+
+
+def _threshold_label(ax):
+    lines = [line for line in ax.get_lines()
+             if str(line.get_label()).startswith("Estimated threshold")]
+    assert len(lines) == 1
+    return lines[0].get_label()
+
+
+def test_named_levels_threshold_legend_names_the_two_levels():
+    staircase = _run(LEVELS)
+    ax = _plot(staircase.get_results(), threshold=staircase.threshold())
+    assert _threshold_label(ax) == (
+        "Estimated threshold (between diff_2dB and diff_4dB)")
+
+
+def test_named_levels_threshold_legend_on_one_level():
+    ax = _plot(_run(LEVELS).get_results(), threshold=2.0)
+    assert _threshold_label(ax) == "Estimated threshold (at diff_4dB)"
+
+
+def test_named_levels_threshold_outside_the_shown_levels_shows_the_number():
+    ax = _plot(_run(LEVELS).get_results(), threshold=7.5)
+    assert _threshold_label(ax) == "Estimated threshold (7.50)"
+
+
+def test_numeric_levels_threshold_legend_shows_the_value():
+    staircase = _run([1.0, 2.0, 4.0, 8.0])
+    threshold = staircase.threshold()
+    ax = _plot(staircase.get_results(), threshold=threshold)
+    assert _threshold_label(ax) == f"Estimated threshold ({threshold:.2f})"
+
+
+@pytest.mark.parametrize("levels", [LEVELS, [1.0, 2.0, 4.0, 8.0]])
+def test_trial_ticks_are_whole_numbers(levels):
+    ax = _plot(_run(levels).get_results())
+    ticks = ax.get_xticks()
+    assert len(ticks) > 1
+    assert all(float(tick).is_integer() for tick in ticks)
