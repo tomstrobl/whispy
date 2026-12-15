@@ -273,7 +273,8 @@ fix - before the participant sees anything. Then it runs, in order:
 
 1. **Welcome screen** - a fullscreen greeting; edit the text in
    `configs/welcome.yml` (markdown formatting works; a long line wraps at
-   the screen width).
+   `info_max_text_width` in `configs/design.yml`, about 90 characters, and
+   a wrapped line has the same line spacing as a line you break by hand).
 2. **Consent questionnaire** - records consent and general questions, and
    builds an **anonymous participant ID** from four of the answers (e.g.
    initials + a birthday digit → `HPo1`). No name is ever stored. The ID is
@@ -336,8 +337,11 @@ response time `rt` in seconds.
 - Useful `design.yml` keys: `window_size` (`"fullscreen"` or `[width,
   height]`), `screen` (which monitor windows open on: `"primary"`,
   `"cursor"`, or a monitor index/name - handy when the experimenter's screen
-  differs from the participant's), and one `*_fontsize` key per on-screen
-  text.
+  differs from the participant's), `info_max_text_width` (where a long
+  line on a welcome, thank-you or block message wraps, in characters;
+  `null` wraps only at the screen edge; set it in `design.yml` itself, as
+  the info screens do not read a test's `ui:` block), and one `*_fontsize`
+  key per on-screen text.
 - A **"Trial X of Y" progress bar** can be switched on per test with
   `show_progress: true` in its `ui:` block; the wording is set with
   `progress_text`.

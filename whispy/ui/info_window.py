@@ -2,13 +2,18 @@ from __future__ import annotations
 
 from whispy.utils import load_design
 from whispy.utils._markdown import format_markdown
-from .base import _BaseUIWindow, style_qpushbutton
+from .base import (
+    _BaseUIWindow,
+    _markdown_document,
+    _markdown_trailing_space,
+    style_qpushbutton,
+)
 
 import math
 from typing import Optional
 
 from PyQt6.QtCore import Qt
-from PyQt6.QtGui import QCloseEvent, QColor, QFont, QTextDocument
+from PyQt6.QtGui import QCloseEvent, QColor, QFont, QFontMetricsF
 from PyQt6.QtWidgets import QFrame, QHBoxLayout, QLabel, QMainWindow, QPushButton, QScrollArea, QVBoxLayout, QWidget
 
 # Module-level registry of top-level InfoWindows that are not stored by the user.
@@ -17,6 +22,8 @@ _orphaned_windows: list[InfoWindow] = []
 
 _SCREEN_MARGIN_FACTOR = 0.9
 _SCROLL_WIDTH_MARGIN_FACTOR = 1.1
+# Default of design.yml's info_max_text_width, in average characters.
+_DEFAULT_MAX_TEXT_WIDTH = 90
 _PERSISTENT_SCROLLBAR_STYLE = """
 QScrollBar:vertical {
     background: rgba(255, 255, 255, 0.15);
@@ -101,6 +108,8 @@ class InfoWindow(_BaseUIWindow):
         if background_color is None:
             background_color = str(design.get("window_background_color", "#2b2b2b"))
         self._screen_setting = design.get("screen")
+        self._max_text_width = _resolve_max_text_width(
+            design.get("info_max_text_width", _DEFAULT_MAX_TEXT_WIDTH))
         self._fullscreen = fullscreen
         self._center = center
         self._fontsize = max(1, int(fontsize))
@@ -128,10 +137,17 @@ class InfoWindow(_BaseUIWindow):
         self._scroll_area.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
         self._scroll_area.verticalScrollBar().setStyleSheet(_PERSISTENT_SCROLLBAR_STYLE)
 
-        self.info_label = QLabel(self._formatted_text)
-        self.info_label.setTextFormat(Qt.TextFormat.MarkdownText)
-        self.info_label.setWordWrap(True)
+        # The text is shown as the rich text of _markdown_document(), so a
+        # wrapped line has the same pitch as a line broken by hand.
+        self.info_label = QLabel()
         self.info_label.setFont(QFont("Helvetica", self._fontsize))
+        document = _markdown_document(self._formatted_text, self.info_label.font())
+        self.info_label.setTextFormat(Qt.TextFormat.RichText)
+        self.info_label.setText(document.toHtml())
+        # Cut the empty distance after the last line, so the box ends where
+        # the plain Markdown layout ended.
+        self.info_label.setContentsMargins(0, 0, 0, -_markdown_trailing_space(document))
+        self.info_label.setWordWrap(True)
         self.info_label.setStyleSheet(f"color: {QColor(fontcolor).name()};")
         self.info_label.setAlignment(Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft)
         self._scroll_area.setWidget(self.info_label)
@@ -211,9 +227,14 @@ class InfoWindow(_BaseUIWindow):
 
         # A line longer than the view wraps; the scroll bar width stays free
         # so a vertical scroll bar never covers the end of a wrapped line.
+        # info_max_text_width caps the line length at a readable width.
         scrollbar_width = self._scroll_area.verticalScrollBar().sizeHint().width()
-        text_width, text_height = self._measure_markdown(
-            max(1, available_text_width - scrollbar_width))
+        wrap_width = max(1, available_text_width - scrollbar_width)
+        if self._max_text_width is not None:
+            average_char_width = QFontMetricsF(self.info_label.font()).averageCharWidth()
+            wrap_width = min(
+                wrap_width, max(1, math.ceil(self._max_text_width * average_char_width)))
+        text_width, text_height = self._measure_markdown(wrap_width)
 
         target_text_width = math.ceil(text_width * _SCROLL_WIDTH_MARGIN_FACTOR)
         visible_text_width = min(target_text_width, available_text_width)
@@ -248,9 +269,7 @@ class InfoWindow(_BaseUIWindow):
         """
         # The unwrapped document is as wide as its widest line plus its
         # document margins; the label alone would leave out the margins.
-        doc = QTextDocument()
-        doc.setDefaultFont(self.info_label.font())
-        doc.setMarkdown(self._formatted_text)
+        doc = _markdown_document(self._formatted_text, self.info_label.font())
         self.info_label.setWordWrap(False)
         natural_width = max(math.ceil(doc.idealWidth()), self.info_label.sizeHint().width())
         text_width = max(1, min(natural_width, max_text_width))
@@ -275,3 +294,22 @@ class InfoWindow(_BaseUIWindow):
         if self in _orphaned_windows:
             _orphaned_windows.remove(self)
         super().closeEvent(event)
+
+
+def _resolve_max_text_width(value: object) -> Optional[float]:
+    """Return ``info_max_text_width`` in average characters, ``None`` for no limit.
+
+    A value that is not a positive number falls back to the default, so a
+    typo in ``design.yml`` cannot keep an info screen from showing.
+    """
+    if value is None:
+        return None
+    try:
+        if isinstance(value, bool):
+            raise TypeError(value)
+        chars = float(value)  # type: ignore[arg-type]
+    except (TypeError, ValueError):
+        return float(_DEFAULT_MAX_TEXT_WIDTH)
+    if not math.isfinite(chars) or chars <= 0:
+        return float(_DEFAULT_MAX_TEXT_WIDTH)
+    return chars

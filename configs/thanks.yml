@@ -7,8 +7,8 @@
 # configs/design.yml so it matches the listening tests.
 
 ui:
-  # The message shown to the participant. Markdown is supported. A line
-  # wider than the screen wraps.
+  # The message shown to the participant. Markdown is supported. A long line
+  # wraps at info_max_text_width (configs/design.yml).
   message: |
     # Thank you for participating!
 

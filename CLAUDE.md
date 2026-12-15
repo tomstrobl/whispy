@@ -127,6 +127,7 @@ MUSHRA and ScaleTest accumulate: pass the running DataFrame back in.
 - **Every trial end stops playback**: `unblock()` and `closeEvent` call `_stop_stimuli_playback()`, which swallows errors so a failing handler cannot block the participant.
 - **Monitor selection**: `screen:` in `design.yml` (`primary`, `cursor`, an index or a name), resolved by `resolve_screen()`, which falls back to the primary screen for any invalid value. A visible host stays on its screen.
 - **Prompts are Markdown**, always passed through `format_markdown()` and shown with `Qt.TextFormat.MarkdownText`. Word-wrapped labels get a fixed width so their height is computable.
+  Qt's Markdown reader makes each hand line break a paragraph with a margin, so a hand-broken line sits farther from the next one than a wrapped line. `InfoWindow` shows the rich text of `_markdown_document()` (`ui/base.py`), which moves that margin into the distance after each line so both have the same pitch, and wraps a long line at `info_max_text_width` average characters (`design.yml`, `null` for the screen width). The other UIs still use `MarkdownText`; use the helper there too when their prompts wrap.
 - **Failsafe over strict at run time**: a bad config value, a broken progress template, an unknown screen, a failing `play()` or `stop()` falls back to a default. Hard errors belong at load time (`SoundDevice`, `ExperimentScheduler`, `Staircase.__init__`), before a participant is seated.
 
 ## Audio

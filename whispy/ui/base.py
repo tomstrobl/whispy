@@ -5,7 +5,15 @@ import os
 from typing import Any, Optional
 
 from PyQt6.QtCore import QEventLoop, Qt, QTimer
-from PyQt6.QtGui import QCloseEvent, QCursor, QFont, QScreen
+from PyQt6.QtGui import (
+    QCloseEvent,
+    QCursor,
+    QFont,
+    QScreen,
+    QTextBlockFormat,
+    QTextCursor,
+    QTextDocument,
+)
 from PyQt6.QtWidgets import (
     QApplication,
     QLabel,
@@ -257,6 +265,61 @@ def build_progress_widget(
     layout.addWidget(bar)
 
     return widget
+
+
+def _markdown_document(markdown: str, font: QFont) -> QTextDocument:
+    """Parse Markdown into a document whose wrapped and broken lines align.
+
+    Qt's Markdown reader makes every hand line break (``format_markdown()``
+    ends each source line with one) a paragraph of its own, with a paragraph
+    margin above and below. A line that wraps inside a paragraph gets no
+    margin, so it sits closer to the next line than a hand-broken line does.
+    This moves each paragraph's bottom margin into the distance after each of
+    its lines and takes it off the top margin of the block that follows, so
+    every gap between blocks stays as it was and a wrapped line has the same
+    pitch as a hand-broken one.
+
+    The last block keeps the distance after its last line, where Qt ignored
+    the bottom margin before; ``_markdown_trailing_space()`` returns it.
+
+    Parameters
+    ----------
+    markdown : str
+        Markdown text, already passed through ``format_markdown()``.
+    font : QFont
+        Font the text is shown in; Qt derives the paragraph margin from it.
+
+    Returns
+    -------
+    QTextDocument
+        The laid-out document. Show it with ``toHtml()`` as rich text.
+    """
+    doc = QTextDocument()
+    doc.setDefaultFont(font)
+    doc.setMarkdown(markdown)
+    previous_distance = 0.0
+    block = doc.begin()
+    while block.isValid():
+        block_format = block.blockFormat()
+        distance = max(0.0, block_format.bottomMargin())
+        block_format.setTopMargin(
+            max(0.0, block_format.topMargin() - previous_distance))
+        if distance > 0:
+            block_format.setBottomMargin(0.0)
+            block_format.setLineHeight(
+                distance, QTextBlockFormat.LineHeightTypes.LineDistanceHeight.value)
+        QTextCursor(block).setBlockFormat(block_format)
+        previous_distance = distance
+        block = block.next()
+    return doc
+
+
+def _markdown_trailing_space(doc: QTextDocument) -> int:
+    """Return the empty space (px) ``_markdown_document()`` adds at the bottom."""
+    block_format = doc.lastBlock().blockFormat()
+    if block_format.lineHeightType() != QTextBlockFormat.LineHeightTypes.LineDistanceHeight.value:
+        return 0
+    return max(0, round(block_format.lineHeight()))
 
 
 class _BaseUIWindow(QMainWindow):

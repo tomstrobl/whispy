@@ -64,6 +64,14 @@ button_color_active: "#5cb874"       # currently playing (green)
 task_fontsize: 16
 task_spacing: 24
 
+# ------------------------------ Info screens ------------------------------- #
+# Welcome, thank-you and block messages (InfoWindow). A line longer than this
+# wraps, so a long text stays readable on a wide screen and its box stays
+# centered. Counted in average characters of the text font, so it scales with
+# fontsize. A short text keeps its narrow box. null = wrap only at the screen
+# edge. A value that is not a positive number falls back to 90.
+info_max_text_width: 90
+
 # --------------------------- Shared test layout ----------------------------- #
 # Layout of the listening-test screens (N-AFC, ABX, scale testing; MUSHRA uses
 # content_area_size too). Each test may override any key in its config's ui:
