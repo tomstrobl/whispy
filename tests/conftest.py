@@ -40,6 +40,24 @@ class StubHandler(StimuliHandler):
             raise RuntimeError("stop failed (simulated)")
 
 
+def drag_tile(view, name, x=None):
+    """Drag a MUSHRA tile like a participant: press, move, release.
+
+    ``view`` is ``mushra.drag_area.view``. With ``x`` the tile ends at that
+    scene x position (the release still clamps it onto the scale); without,
+    it is dragged in place. Only a release after a move counts as placing the
+    tile for the MUSHRA placement gate; a click alone does not.
+    """
+    from PyQt6.QtCore import QPointF
+
+    tile = view._tiles[name]
+    view._on_tile_pressed(name, QPointF(0, 0))
+    if x is not None:
+        tile.setX(x)
+    tile._moved_since_press = True  # what mouseMoveEvent sets
+    view._on_tile_released(name, tile.scenePos())
+
+
 @pytest.fixture
 def stub_handler_cls():
     """The StubHandler class (tests instantiate it with their stimulus ids)."""

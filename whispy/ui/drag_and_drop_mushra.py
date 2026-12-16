@@ -357,7 +357,9 @@ class DragAndDropMUSHRA(_BaseUIWindow):
         return stimulus_name
 
     def _on_continue_clicked(self) -> None:
-        if self.drag_area.view.all_tiles_activated_once() or self._debug:
+        view = self.drag_area.view
+        if self._debug or (view.all_tiles_activated_once()
+                           and view.all_tiles_placed_once()):
 
             self.drag_area.view.deactivate_active_button()
 
@@ -368,8 +370,12 @@ class DragAndDropMUSHRA(_BaseUIWindow):
             self.unblock()
             return
 
+        if not view.all_tiles_activated_once():
+            info_text = "You have to listen to each sound at least once."
+        else:
+            info_text = "You have to drag each sound onto the scale."
         self._continue_info_window = InfoWindow(
-            info_text="You have to listen to each sound at least once.",
+            info_text=info_text,
             fontsize=self.drag_area._fontsize,
             fontcolor=self.drag_area._fontcolor,
             blocking=False,
@@ -665,6 +671,11 @@ class _RatingArea(QGraphicsView):
         self._active_tile_name: Optional[str] = None
         self._reference_activation_enabled = False
         self._activated_once: set[str] = set()
+        # Test tiles the participant has put on the scale: dragged at least
+        # once, or double-clicked to the neutral value. A click alone also
+        # moves a tile onto the scale (to its minimum), so position cannot
+        # tell a rating from a tile that was only listened to.
+        self._placed_once: set[str] = set()
         self._values = self._normalize_values(values)
         self._labels = self._normalize_labels(labels)
 
@@ -826,6 +837,8 @@ class _RatingArea(QGraphicsView):
 
             tile = self._tiles.get(name)
             if tile is not None:
+                if tile._moved_since_press:
+                    self._placed_once.add(name)
                 rect = self._scene.sceneRect()
                 left, _ = self._line_anchor_domain(rect.width())
                 min_x = left - self._button_size / 2
@@ -855,6 +868,7 @@ class _RatingArea(QGraphicsView):
         tile_x = center_x - tile.boundingRect().width() / 2
         tile.setX(tile_x)
         self._user_positioned_tiles = True
+        self._placed_once.add(name)
         self._clamp_tiles_to_scene()
 
     def deactivate_active_button(self) -> None:
@@ -876,6 +890,12 @@ class _RatingArea(QGraphicsView):
 
     def all_tiles_activated_once(self) -> bool:
         return set(self._tiles.keys()).issubset(self._activated_once)
+
+    def all_tiles_placed_once(self) -> bool:
+        """True once every test tile (not the reference) has been dragged
+        onto the scale or double-clicked to the neutral value."""
+        test_tiles = set(self._tiles.keys()) - {self._neutral_tile_name}
+        return test_tiles.issubset(self._placed_once)
 
     def _schedule_reference_autoplay(self) -> None:
         if not self._reference_activation_enabled:

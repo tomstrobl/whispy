@@ -1,7 +1,8 @@
 """Offscreen tests: each gate before submit holds when only one part is missing.
 
 A gate that checks several things (ABX: A, B and X played; ScaleTest: the
-stimulus played and every scale touched; MUSHRA: every tile activated) must
+stimulus played and every scale touched; MUSHRA: every tile activated and
+every test tile dragged onto the scale) must
 hold when all parts but one are done. Each test does everything except one
 part, submits, and checks that the trial is still running and that a hint
 opened. A last test per UI does the missing part too and checks that the
@@ -16,6 +17,8 @@ from PyQt6.QtWidgets import QApplication
 import whispy
 from whispy.ui import ABX, DragAndDropMUSHRA, ExperimentHost, ScaleTest
 from whispy.utils import read_config
+
+from conftest import drag_tile
 
 META = {"task": "t", "block": 0, "section": 0, "trial_id": 1,
         "block_name": "b", "section_name": "s"}
@@ -182,12 +185,12 @@ def make_mushra(host, pump, stub_handler_cls):
     cfg = read_config(str(MUSHRA_CONFIG))
     screen = dict(whispy.mushra_screens(cfg)[0])
 
-    def _make():
+    def _make(debug=False):
         handler = stub_handler_cls([1, 2, 3, 4])
         mushra = DragAndDropMUSHRA(screen=dict(screen),
                                    stimuli_handler=handler,
                                    drag_and_drop_mushra=cfg, blocking=False,
-                                   parent=host)
+                                   parent=host, debug=debug)
         pump()
         return mushra, handler
 
@@ -219,10 +222,84 @@ def test_mushra_does_not_continue_with_one_tile_unheard(make_mushra, pump,
     assert is_open(mushra._continue_info_window)
 
 
-def test_mushra_continues_once_every_tile_is_heard(make_mushra, pump):
+MUSHRA_TEST_TILES = [name for name in MUSHRA_TILES if name != "R"]
+
+
+def assert_mushra_still_open(mushra, handler, stops, hint):
+    assert getattr(mushra, "_rt", None) is None
+    assert mushra._key_filter_installed  # unblock() was not called
+    assert handler.stops == stops
+    assert is_open(mushra._continue_info_window)
+    assert hint in mushra._continue_info_window._formatted_text
+
+
+def test_mushra_click_moves_tile_onto_the_scale_minimum(make_mushra):
+    """Why the gate counts drags and not positions: a click alone moves a
+    staged tile onto the scale, where it reads as the minimum rating."""
     mushra, _ = make_mushra()
+    view = mushra.drag_area.view
+    activate(mushra, ["1"])
+    assert view.get_values()["1"] == view._values[0]
+    assert "1" not in view._placed_once
+
+
+@pytest.mark.parametrize("unplaced", MUSHRA_TEST_TILES)
+def test_mushra_does_not_continue_with_one_tile_only_clicked(make_mushra, pump,
+                                                             unplaced):
+    mushra, handler = make_mushra()
+    view = mushra.drag_area.view
     activate(mushra, MUSHRA_TILES)
-    assert mushra.drag_area.view.all_tiles_activated_once()
+    for name in MUSHRA_TEST_TILES:
+        if name != unplaced:
+            drag_tile(view, name)
+    assert view.all_tiles_activated_once()
+    assert not view.all_tiles_placed_once()
+    stops = handler.stops
+
+    mushra._on_continue_clicked()
+    pump()
+
+    assert_mushra_still_open(mushra, handler, stops, "drag each sound")
+
+
+def test_mushra_unheard_hint_comes_before_the_placement_hint(make_mushra, pump):
+    mushra, handler = make_mushra()
+    activate(mushra, MUSHRA_TILES[:-1])
+    stops = handler.stops
+
+    mushra._on_continue_clicked()
+    pump()
+
+    assert_mushra_still_open(mushra, handler, stops, "listen to each sound")
+
+
+def test_mushra_double_click_places_a_tile(make_mushra):
+    mushra, _ = make_mushra()
+    view = mushra.drag_area.view
+    for name in MUSHRA_TEST_TILES:
+        view._on_tile_double_clicked(name, QPointF(0, 0))
+    assert view.all_tiles_placed_once()
+
+
+def test_mushra_debug_continues_without_placing(make_mushra, pump):
+    mushra, _ = make_mushra(debug=True)
+    activate(mushra, MUSHRA_TILES)
+
+    mushra._on_continue_clicked()
+    pump()
+
+    assert mushra._rt is not None
+
+
+def test_mushra_continues_once_every_tile_is_heard_and_placed(make_mushra,
+                                                              pump):
+    mushra, _ = make_mushra()
+    view = mushra.drag_area.view
+    activate(mushra, MUSHRA_TILES)
+    for name in MUSHRA_TEST_TILES:  # the reference is never placed
+        drag_tile(view, name)
+    assert view.all_tiles_activated_once()
+    assert view.all_tiles_placed_once()
 
     mushra._on_continue_clicked()
     pump()

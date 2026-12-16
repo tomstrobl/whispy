@@ -13,6 +13,8 @@ from whispy import mushra_screens
 from whispy.ui import DragAndDropMUSHRA, ScaleTest
 from whispy.utils import read_config
 
+from conftest import drag_tile
+
 META = {"block": 2, "section": 3, "trial_id": 7, "block_name": "b2",
         "section_name": "s3"}
 
@@ -94,7 +96,7 @@ def test_mushra_result_columns(pump, configs, stub_handler_cls):
         value = scale[0] if index % 2 else scale[-1]
         targets[stimulus] = value
         center = view._value_to_center_x(value, view._scene.sceneRect().width())
-        view._tiles[str(index + 1)].setX(center - view._button_size / 2)
+        drag_tile(view, str(index + 1), x=center - view._button_size / 2)
     mushra._start_time -= ELAPSED
     mushra._on_continue_clicked()
     pump()
