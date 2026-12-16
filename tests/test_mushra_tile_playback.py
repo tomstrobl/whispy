@@ -14,6 +14,8 @@ from whispy.interfaces import SoundDevice, StimuliHandler
 from whispy.ui import DragAndDropMUSHRA
 from whispy.utils import read_config
 
+from conftest import drag_tile
+
 
 class _RecordingHandler(StimuliHandler):
     """Records every play and stop with its stimulus id; may raise on both."""
@@ -79,6 +81,9 @@ def _activate_every_tile(mushra, pump):
     for name in list(view._tiles):
         view._set_active_tile(name, allow_reference_fallback=False)
         pump()
+        if name != view._neutral_tile_name:
+            drag_tile(view, name)  # the placement gate, no debug
+            pump()
     return view
 
 

@@ -435,8 +435,8 @@ Numbers are never reused. Closed items are struck through; long ones move to `cl
 
    **Group A: a participant or a researcher can meet it.**
 
-   - **A1. A MUSHRA tile that is clicked but not moved stays in the staging column and is saved as the scale minimum, the same value as a real minimum rating.** [read only] (26)
-     Fix direction: decide if this is by design; if not, save an unmoved tile as no rating, or refuse Continue while a tile is still in the staging column.
+   - ~~**A1. A MUSHRA tile that is clicked but not moved stays in the staging column and is saved as the scale minimum, the same value as a real minimum rating.**~~ **DONE** (branch `mushra-unplaced-tile`, 2026-12-16) [read only] (26)
+     The owner chose to refuse Continue. The entry was half right: a release clamps a tile onto the scale, so a click moves a staged tile onto the minimum line rather than leaving it in the staging column, and the saved value is the minimum either way. The gate therefore counts what the participant did, not where the tile is: `DragAndDropMUSHRA` refuses Continue with "You have to drag each sound onto the scale." until every test tile has been dragged (a release after a move) or double-clicked to the neutral value; the listen hint still comes first, the reference is never required, and `debug=True` skips it. `tests/test_gate_parts.py` holds the click-to-minimum behaviour and the gate; the new tests fail on the old code. Needs a person: one MUSHRA screen run by hand, to feel that a participant who means the minimum can still give it (drag the tile a little, it stays on the minimum line).
    - **A2. After an ignored close request a popup stays visible but is no longer in `_orphaned_windows`, so Python can collect it and it disappears.** [measured] (32)
      Where: `InfoWindow.closeEvent` in `whispy/ui/info_window.py` removes the popup from the registry before the base `closeEvent` reads `_allow_close`.
      Fix direction: remove it only when the close is accepted.

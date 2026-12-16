@@ -17,7 +17,7 @@ Available predefined test setups:
 - ### MUSHRA (drag and drop)
     Multiple Stimuli with Hidden Reference and Anchor - test, a standardized methodology used to evaluate the perceived quality of intermediate-to-high quality audio systems, such as audio codecs, generative speech models, and spatial audio. Defined by the ITU-R BS.1534 recommendation, it allows listeners to compare multiple audio samples simultaneously against a known reference and rate them on a continuous scale from 0 to 100 (e.g., rate a difference) or -50 to 50 (e.g., lower or higher comparison).
 
-    In this case (drag-and-drop) the participant can drag and drop the test stimuli into a rating area which allows for a more natural interaction.
+    In this case (drag-and-drop) the participant can drag and drop the test stimuli into a rating area which allows for a more natural interaction. The screen can only be continued once every stimulus has been heard and dragged onto the scale, so a stimulus that was only listened to is never saved as a rating.
 
 - ### Staircase N-AFC
     N-AFC (N-Alternative Forced Choice): In every trial, the participant is presented with N options (usually 2, 3, or 4). For example, in a 3-AFC test, the participant is given three stimuli (e.g., three different flavors, or three time intervals) and is "forced" to choose which one is different or more intense, even if they have to guess. This prevents participants from relying on arbitrary "yes/no" criteria.
