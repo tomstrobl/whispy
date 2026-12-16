@@ -9,6 +9,7 @@ import re
 from pathlib import Path
 
 import pytest
+from PyQt6.QtWidgets import QWidget
 
 import whispy.runners
 import whispy.ui
@@ -24,10 +25,16 @@ BUILT_FROM_THE_CONFIG = {
     "full_experiment_staircase_n_afc.ipynb": [
         "whispy.Staircase.from_config(", "whispy.simulate_staircase("],
 }
-# a call that opens a window or shows a screen: every UI class, every run
-# function and `Staircase.run`
+# the window classes that `whispy.ui` exports; a plain function there (such
+# as `check_questionnaire`) opens no window
+WINDOW_CLASSES = [
+    name for name in whispy.ui.__all__
+    if isinstance(getattr(whispy.ui, name), type)
+    and issubclass(getattr(whispy.ui, name), QWidget)]
+# a call that opens a window or shows a screen: every UI window class, every
+# run function and `Staircase.run`
 OPENS_A_WINDOW = re.compile(r"\b(?:{})\s*\(|\.run\s*\(".format(
-    "|".join(whispy.ui.__all__ + whispy.runners.__all__)))
+    "|".join(WINDOW_CLASSES + whispy.runners.__all__)))
 
 
 def code_cells(path):
