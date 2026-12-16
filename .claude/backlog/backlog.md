@@ -426,3 +426,60 @@ Numbers are never reused. Closed items are struck through; long ones move to `cl
    One fix per branch.
    Strike an entry through here when it closes, with the branch and the date.
    A fix takes its test into the project's suite; the repro programs stay where they are.
+
+13. **Found outside their tasks during the overnight run 2026-12-14 and its review: 19 entries in 3 groups.**
+   Source: the task files of `.claude/overnight/2026-12-14-1644/` (section "Noticed outside the tasks" of its `report.html`), the human checks of 2026-12-15, and the merge of the 40 branches.
+   The task number in brackets is the worker that found it; its task file has the details.
+   Grades: *measured* means that a worker or a check ran it and gave the number; *read only* means that it comes from reading the code and nobody ran it.
+   Line numbers are those of `b31ea5c`, or of the base `6b46e3c` where the entry says so.
+
+   **Group A: a participant or a researcher can meet it.**
+
+   - **A1. A MUSHRA tile that is clicked but not moved stays in the staging column and is saved as the scale minimum, the same value as a real minimum rating.** [read only] (26)
+     Fix direction: decide if this is by design; if not, save an unmoved tile as no rating, or refuse Continue while a tile is still in the staging column.
+   - **A2. After an ignored close request a popup stays visible but is no longer in `_orphaned_windows`, so Python can collect it and it disappears.** [measured] (32)
+     Where: `InfoWindow.closeEvent` in `whispy/ui/info_window.py` removes the popup from the registry before the base `closeEvent` reads `_allow_close`.
+     Fix direction: remove it only when the close is accepted.
+   - **A3. With a closed host, `Questionnaire` and the welcome and thank-you `InfoWindow`s return at once, and a questionnaire then gives rows with no answers.** [read only] (35)
+     Where: `whispy/ui/questionnaire.py:118` (base `6b46e3c`); task 35 checks `released` only in the four run functions.
+     Fix direction: the same `released` check for a questionnaire and an info screen shown with `parent=host`.
+   - **A4. `plot_staircase` marks every trial as a reversal when the `reversal` column holds text such as `FALSCH`.** [read only] (3)
+     Where: `plot_df["reversal"].fillna(False).astype(bool)` in `whispy/utils/plotting.py`.
+     Fix direction: map it through `_parse_bool`, as task 3 did for `correct_bool`.
+   - **A5. `Staircase.from_config` accepts `levels: [1, ~, 3]`: only `levels[0]` is checked, so a `None` level reaches a trial as a silent target.** [read only] (13)
+     `check_stimuli` now reports it, but the builder does not.
+   - **A6. `abx_screens` accepts `trial.task: ~` and shows an empty prompt.** [measured] (13)
+   - **A7. In `configs/scale_testing.yml` (lines 50-68 at `6b46e3c`) the comment describes per-stimulus questions as a mapping under `questions:` with a `_default` key, but the code reads a separate `per_stimulus_questions:` mapping with no `_default`.** [read only] (4)
+     A researcher who follows the comment gets the fallback "Rate the stimulus" scale with no message.
+   - **A8. `values: [-1, -.5, 0, .5, 1]` in `configs/drag_and_drop_mushra.yml` (line 103 at `6b46e3c`) is read by PyYAML as the strings `'-.5'` and `'.5'`.** [measured] (26)
+     The UI converts them with `float()`, so the ratings are correct, but code that reads the config values directly gets text. Fix: write `-0.5` and `0.5`.
+   - **A9. `DragAndDropMUSHRA` does not set `self._rt` in `__init__`, so `get_results()` before Continue raises `AttributeError`.** [measured] (25, and check 36: closing a MUSHRA window prints it)
+     `ABX` and `ScaleTest` set it to `None`.
+   - **A10. `error.partial_results` is missing, not empty, when no screen was completed.** [measured] (check 35)
+     Where: `_attach_partial_results` in `whispy/runners.py` returns early for no rows, so `error.partial_results` raises `AttributeError` after a window closed on the first screen.
+     Fix direction: always attach it (an empty DataFrame), as `CLAUDE.md` describes.
+   - **A11. The task prompts of N-AFC, ABX, ScaleTest, MUSHRA and the questionnaire still space a wrapped line closer than a hand-broken one (19 against 28 px at 14 pt).** [measured on `InfoWindow`] (37)
+     Task 37 fixed it for `InfoWindow` with `_markdown_document()` in `whispy/ui/base.py`; the other UIs set their fonts later (some scale with the window height), so they need the helper applied after the font is known.
+   - **A12. On an info screen the Continue button ends about 90 px to the right of the text column, because the box includes the right margin of the quote block.** [measured on a 3600 x 2260 screenshot] (check 37)
+   - **A13. A word wider than the available width (a long URL) is not broken and is cut off at the label edge of an info screen.** [read only] (37)
+   - **A14. `content_area_size: "75"` reads as 7 % x 5 %, and `window_size: [-5, -5]` resolves to (-5, -5) for N-AFC, ABX and ScaleTest.** [measured] (9)
+     Fix direction: refuse a string and a non-positive size with the same fallback task 9 added for other bad values.
+
+   **Group B: a developer or a test meets it.**
+
+   - **B1. `tests/test_screen_selection.py` fails when the machine is busy: its 20 s watchdog (`QTimer.singleShot(20000, lambda: os._exit(3))`) ended the subprocess once while Qt font loading took 24 s.** [measured, once, during the merge] (merge)
+     A second run of the same commit passed in 30.9 s. Fix direction: a longer watchdog, or one that starts after the fonts are loaded.
+   - **B2. `whispy/utils/plotting.py:165-169` (at `6b46e3c`) reads a config with a bare `yaml.safe_load`, not with `read_config`, so a duplicate key there is not found.** [read only] (11)
+   - **B3. `.claude/backlog/repro/item-12/tests_mutate.py` mutation 19 prints `SKIP (2 matches)`: its old string occurs twice in `whispy/runners.py`, so the mutation never runs.** [measured] (18)
+     `tests_mutate_2.py` seems to have a fixed version.
+   - **B4. `results_checks.py` section 7 needs `P` from section 1, so it cannot run alone.** [measured] (3)
+
+   **Group C: docs.**
+
+   - **C1. Small mismatches between the docs and the code.** [read only]
+     `docs/USER_MANUAL.md` section 10 shows the timestamp as `20260707-143000`, the code writes `20260707_143000` (2).
+     `CLAUDE.md` says a hidden question has the answer `None`, but `pandas.DataFrame(rows)` makes it `NaN`; the CSV shows an empty cell either way (30).
+     `abx_summary` groups by `section_name`, but the ABX plot labels are `block_name / section_name` when a `block_name` column exists (27).
+
+   One fix per branch.
+   Strike an entry through here when it closes, with the branch and the date.
