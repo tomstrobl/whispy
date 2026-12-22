@@ -4,6 +4,7 @@ A full experiment must find a bad config or a bad stimulus set before the
 participant sees anything: every cell that can fail on the config runs before
 the cell that opens the shared experiment window.
 """
+import ast
 import json
 import re
 from pathlib import Path
@@ -13,6 +14,7 @@ from PyQt6.QtWidgets import QWidget
 
 import whispy.runners
 import whispy.ui
+import whispy.utils
 
 EXAMPLES = Path(__file__).resolve().parents[1] / "examples"
 NOTEBOOKS = sorted(EXAMPLES.glob("*.ipynb"))
@@ -35,6 +37,9 @@ WINDOW_CLASSES = [
 # run function and `Staircase.run`
 OPENS_A_WINDOW = re.compile(r"\b(?:{})\s*\(|\.run\s*\(".format(
     "|".join(WINDOW_CLASSES + whispy.runners.__all__)))
+
+# a line that imports something
+IMPORT = re.compile(r"^\s*(?:import|from)\s.*", re.MULTILINE)
 
 
 def code_cells(path):
@@ -105,6 +110,25 @@ def test_a_full_experiment_checks_everything_before_it_opens_the_window(path):
         "parent=host,\n", "InfoWindow(thanks['message']")]
     assert order == sorted(order) and order[0] == window
     assert len(set(order)) == 4
+
+
+@pytest.mark.parametrize("path", FULL_EXPERIMENTS, ids=lambda path: path.name)
+def test_a_full_experiment_imports_everything_in_the_setup_cell(path):
+    # a failing import must stop the notebook before the participant arrives
+    setup, *later = code_cells(path)
+    assert IMPORT.search(setup)
+    for cell in later:
+        assert IMPORT.findall(cell) == []
+    # and the setup cell imports each name that the notebook uses, only once
+    names = [alias.asname or alias.name for node in ast.walk(ast.parse(setup))
+             if isinstance(node, (ast.Import, ast.ImportFrom))
+             for alias in node.names]
+    assert len(names) == len(set(names))
+    used = {node.id for cell in code_cells(path)
+            for node in ast.walk(ast.parse(cell)) if isinstance(node, ast.Name)}
+    assert set(names) <= used
+    public = set(whispy.ui.__all__) | set(whispy.utils.__all__)
+    assert used & public <= set(names)
 
 
 @pytest.mark.parametrize("path", FULL_EXPERIMENTS, ids=lambda path: path.name)

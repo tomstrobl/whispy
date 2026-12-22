@@ -198,7 +198,8 @@ Two more building blocks provide the framing around a test:
 **To build your own custom experiment**, create a new notebook and paste
 cells from the building blocks in the order you want (welcome → consent →
 one or more tests → thanks). The full-experiment notebooks are exactly that,
-already assembled.
+already assembled, with all imports in their setup cell. Paste from the
+building blocks: their cells bring their own imports.
 
 ## 8. Using your own audio files
 

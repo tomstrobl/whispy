@@ -168,6 +168,8 @@ MUSHRA and ScaleTest accumulate: pass the running DataFrame back in.
 - Each test has a `building_block_<test>.ipynb` (config, run, save; the copy-paste source) and a `full_experiment_<test>.ipynb` (setup check with no window open, then welcome, consent, test, thank-you in one `ExperimentHost`, autosaving). The two share most cells: change both.
 - In a full experiment no code cell above the welcome cell may open a window or use `host`: a bad config or stimulus set must stop the notebook before the participant sees anything. `tests/test_notebooks.py` checks the cell order (it reads the notebooks, it does not run them).
 - The setup cell of a full experiment calls `whispy.ui.check_questionnaire(config)` for every questionnaire the notebook shows later (`ui/questionnaire.py`; it checks the question types against `SUPPORTED_QUESTION_TYPES` and the `ui:` keys `Questionnaire` indexes directly). A new question type goes into that tuple too.
+- Imports: a full experiment has all of them at the top of its setup cell, so a failing import stops it before the participant arrives (`tests/test_notebooks.py` checks this).
+  A building block imports in the cell that needs the name, so a pasted cell works alone.
 - They are committed without outputs.
 - Paths are relative to `examples/` (`../configs/...`, `demo_stimuli/<test>`), so the folder stays flat.
 - Building blocks read `participant_id = globals().get('participant_id')` so a pasted consent block wires itself up.
