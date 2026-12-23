@@ -358,8 +358,9 @@ Then the notebook runs, in order:
    the birthday; a wrong answer shows a hint and the window stays open. The
    ID is kept in memory for the rest of the notebook and is baked into the
    *names* of all files saved for this participant, so the results of the
-   test carry no name. Use the letters A to Z: other letters such as ä or é
-   are accepted, but the file name drops them or replaces them with `_`.
+   test carry no name. Letters such as Ö or é stay in the file name
+   (`abx_ÖPo1_...csv`); a character that is no letter or digit, such as a
+   space or a slash, becomes `_`.
    Upper and lower case count: `HPo1` and `hPo1` are two different IDs.
    Edit the questions and their rules in `configs/participant_id.yml`.
 3. **Consent questionnaire** - records the participant's full name, the

@@ -1,4 +1,5 @@
 """Tests for results naming, saving, and crash-safe autosaving (no GUI)."""
+import re
 from pathlib import Path
 
 import numpy as np
@@ -6,6 +7,7 @@ import pandas as pd
 import pytest
 
 from whispy.utils import ResultsAutosaver, participant_id_from_consent, save_results
+from whispy.utils.results import _sanitize
 
 
 @pytest.fixture
@@ -64,6 +66,52 @@ def test_save_results_sanitizes_participant_id(tmp_path, df):
     path = save_results(df, "abx", results_dir=tmp_path, participant_id="a/b c")
     assert "/" not in path.name.replace(str(tmp_path), "")
     assert path.exists()
+
+
+@pytest.mark.parametrize("participant_id, expected", [
+    ("ÖPo1", "ÖPo1"), ("ÜPo1", "ÜPo1"), ("HÖo1", "HÖo1"),
+    ("O\u0308Po1", "ÖPo1"),            # Ö as O and a combining mark
+    ("ñéßøŁ7", "ñéßøŁ7"), ("Жд中1", "Жд中1"),
+    ("कि1", "कि1"),                     # a vowel sign with no composed form
+    ("Ö/Ü: *?\"<>|\\1", "Ö_Ü_1"), ("Ö\n\t\x001\u200b", "Ö_1"),
+    ("／", "unknown"),
+])
+def test_participant_id_keeps_its_letters_in_the_file_name(
+        tmp_path, df, participant_id, expected):
+    path = save_results(df, "abx", results_dir=tmp_path,
+                        participant_id=participant_id)
+    assert re.fullmatch(rf"abx_{expected}_\d{{8}}_\d{{6}}\.csv", path.name)
+    assert [file.name for file in tmp_path.iterdir()] == [path.name]
+
+
+def test_ascii_participant_ids_give_the_same_file_name_as_before():
+    # Every pair of ASCII characters between two letters and at the ends.
+    chars = [chr(code) for code in range(128)]
+    for one in chars:
+        for two in chars:
+            for text in (one + two, f"a{one}{two}b"):
+                before = re.sub(r"[^0-9A-Za-z._-]+", "_", text.strip())
+                assert _sanitize(text) == (before.strip("_") or "unknown")
+
+
+def test_autosaver_file_name_keeps_the_letters_of_the_id(tmp_path, df):
+    savers = [ResultsAutosaver("abx", results_dir=tmp_path, participant_id=pid)
+              for pid in ("ÖPo1", "ÜPo1", "O\u0308Po1")]
+    for saver in savers:
+        saver.save(df)
+        assert len(pd.read_csv(saver.path)) == 2
+    assert len({saver.path for saver in savers}) == 3
+    assert [saver.path.name[:8] for saver in savers] == [
+        "abx_ÖPo1", "abx_ÜPo1", "abx_ÖPo1"]
+
+
+def test_ids_with_letters_or_foreign_digits_do_not_move_fallback_number(
+        tmp_path, df):
+    for participant_id in ("ÖPo1", "٠٠٠١"):  # Arabic digits for 0001
+        save_results(df, "abx", results_dir=tmp_path,
+                     participant_id=participant_id)
+    path = save_results(df, "abx", results_dir=tmp_path)
+    assert path.name.startswith("abx_0001_")
 
 
 def test_save_results_never_overwrites(tmp_path, df):
