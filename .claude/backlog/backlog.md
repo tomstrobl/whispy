@@ -87,6 +87,7 @@ Numbers are never reused. Closed items are struck through; long ones move to `cl
      Fix direction: ignore auto-repeat events in the four filters and still consume them; a real second press must still count.
      Repro: `ui_trials_checks.py autorepeat`.
    - **A5. Enter on the "listen first" popup does not dismiss it but opens one more, and the popups stay open after the experiment window closes.** [reproduced; re-run for N-AFC; read only for ABX and ScaleTest]
+     Partly done (branch `one-popup-per-screen`): one hint at a time, closed with the trial and the window. Left: Enter must close the open hint.
      Where: `whispy/ui/n_afc.py:566-568` (`_show_listen_hint` builds a new `InfoWindow` on every refused submit), `:612` (the application-level filter takes Enter also when the popup has the focus), `whispy/ui/info_window.py:190` (`_orphaned_windows.append(self)`); the same shape at `abx.py:572` and `scale_testing.py:896`.
      One Enter on the test with the gate closed: 1 popup; 4 more Enter on the popup: 2, 3, 4, 5 popups, all at x 699, y 464, so they look like one popup that needs 5 clicks.
      After `host.close()`: 5 popups still visible, 5 entries in `_orphaned_windows`.
@@ -388,7 +389,8 @@ Numbers are never reused. Closed items are struck through; long ones move to `cl
      Backlog item 4 was closed for handler loading, which holds.
      Fix direction: tests that replace `sounddevice.play` and `stop` with recorders and assert the array shape, the `loop` flag, the sampling rate and the stops.
      Repro: `audio_mutants.sh`.
-   - **C7. The suite does not check the staircase `rt`, 4 of the 6 constructor validations, or the default simulated listener.** [reproduced; re-run]
+   - ~~**C7. The suite does not check the staircase `rt`, 4 of the 6 constructor validations, or the default simulated listener.**~~ **DONE** (`tests/test_staircase_validation.py`, `tests/test_staircase_rt.py`) [reproduced; re-run]
+     Checked 2026-12-23 with 11 breaks of `whispy/staircase.py` (`rt`, all 8 validations, the default listener): the suite finds all of them.
      Where: `tests/test_staircase.py`, `tests/test_runners.py`.
      8 of 26 breaks of `whispy/staircase.py` pass: `rt` always 0; the `rt` timer started once only; the default listener of `simulate_staircase` at 0.98 for every level; no validation of `step`, of `big_step`, of `max_reversals` and `max_trials`, of `reversals_for_threshold`; empty `levels` accepted.
      The step, reversal, stop, clamp, threshold and progress breaks are all caught, so backlog item 1 holds.
@@ -441,13 +443,16 @@ Numbers are never reused. Closed items are struck through; long ones move to `cl
 
    - ~~**A1. A MUSHRA tile that is clicked but not moved stays in the staging column and is saved as the scale minimum, the same value as a real minimum rating.**~~ **DONE** (branch `mushra-unplaced-tile`, 2026-12-16) [read only] (26)
      The owner chose to refuse Continue. The entry was half right: a release clamps a tile onto the scale, so a click moves a staged tile onto the minimum line rather than leaving it in the staging column, and the saved value is the minimum either way. The gate therefore counts what the participant did, not where the tile is: `DragAndDropMUSHRA` refuses Continue with "You have to drag each sound onto the scale." until every test tile has been dragged (a release after a move) or double-clicked to the neutral value; the listen hint still comes first, the reference is never required, and `debug=True` skips it. `tests/test_gate_parts.py` holds the click-to-minimum behaviour and the gate; the new tests fail on the old code. Needs a person: one MUSHRA screen run by hand, to feel that a participant who means the minimum can still give it (drag the tile a little, it stays on the minimum line).
-   - **A2. After an ignored close request a popup stays visible but is no longer in `_orphaned_windows`, so Python can collect it and it disappears.** [measured] (32)
+   - ~~**A2. After an ignored close request a popup stays visible but is no longer in `_orphaned_windows`, so Python can collect it and it disappears.**~~ **DECLINED** by the owner, 2026-12-23 [measured] (32)
+     The hint of a test screen is held by the screen itself since `one-popup-per-screen`; only an info window opened by own code and not stored is left.
      Where: `InfoWindow.closeEvent` in `whispy/ui/info_window.py` removes the popup from the registry before the base `closeEvent` reads `_allow_close`.
      Fix direction: remove it only when the close is accepted.
-   - **A3. With a closed host, `Questionnaire` and the welcome and thank-you `InfoWindow`s return at once, and a questionnaire then gives rows with no answers.** [read only] (35)
+   - ~~**A3. With a closed host, `Questionnaire` and the welcome and thank-you `InfoWindow`s return at once, and a questionnaire then gives rows with no answers.**~~ **DECLINED** by the owner, 2026-12-23 [read only] (35)
+     Only possible when cells are run by hand after the window was closed; no answer is lost.
      Where: `whispy/ui/questionnaire.py:118` (base `6b46e3c`); task 35 checks `released` only in the four run functions.
      Fix direction: the same `released` check for a questionnaire and an info screen shown with `parent=host`.
-   - **A4. `plot_staircase` marks every trial as a reversal when the `reversal` column holds text such as `FALSCH`.** [read only] (3)
+   - ~~**A4. `plot_staircase` marks every trial as a reversal when the `reversal` column holds text such as `FALSCH`.**~~ **DECLINED** by the owner, 2026-12-23 [read only] (3)
+     Only after saving the CSV over itself in a German Excel, which the manual warns about, and the wrong markers are easy to see.
      Where: `plot_df["reversal"].fillna(False).astype(bool)` in `whispy/utils/plotting.py`.
      Fix direction: map it through `_parse_bool`, as task 3 did for `correct_bool`.
    - ~~**A5. `Staircase.from_config` accepts `levels: [1, ~, 3]`: only `levels[0]` is checked, so a `None` level reaches a trial as a silent target.**~~ **DONE** (branch `check-before-first-screen`, 2026-12-23) [read only] (13)
@@ -458,32 +463,41 @@ Numbers are never reused. Closed items are struck through; long ones move to `cl
    - ~~**A7. In `configs/scale_testing.yml` (lines 50-68 at `6b46e3c`) the comment describes per-stimulus questions as a mapping under `questions:` with a `_default` key, but the code reads a separate `per_stimulus_questions:` mapping with no `_default`.**~~ **DONE** (branch `check-before-first-screen`, 2026-12-23) [measured 2026-12-23: every screen shows the one fallback question] (4)
      The comment describes `per_stimulus_questions:` with `questions:` as the fallback, and a mapping under `questions:` is refused with the name of the right key.
      A researcher who follows the comment gets the fallback "Rate the stimulus" scale with no message.
-   - **A8. `values: [-1, -.5, 0, .5, 1]` in `configs/drag_and_drop_mushra.yml` (line 103 at `6b46e3c`) is read by PyYAML as the strings `'-.5'` and `'.5'`.** [measured] (26)
+   - **A8. `values: [-1, -.5, 0, .5, 1]` in `configs/drag_and_drop_mushra.yml` (line 103 at `6b46e3c`) is read by PyYAML with the string `'-.5'`.** [measured] (26)
      The UI converts them with `float()`, so the ratings are correct, but code that reads the config values directly gets text. Fix: write `-0.5` and `0.5`.
    - **A9. `DragAndDropMUSHRA` does not set `self._rt` in `__init__`, so `get_results()` before Continue raises `AttributeError`.** [measured] (25, and check 36: closing a MUSHRA window prints it)
      `ABX` and `ScaleTest` set it to `None`.
-   - **A10. `error.partial_results` is missing, not empty, when no screen was completed.** [measured] (check 35)
+   - ~~**A10. `error.partial_results` is missing, not empty, when no screen was completed.**~~ **DECLINED** by the owner, 2026-12-23 [measured] (check 35)
+     Nothing can be saved in this case, and the manual says so.
      Where: `_attach_partial_results` in `whispy/runners.py` returns early for no rows, so `error.partial_results` raises `AttributeError` after a window closed on the first screen.
      Fix direction: always attach it (an empty DataFrame), as `CLAUDE.md` describes.
-   - **A11. The task prompts of N-AFC, ABX, ScaleTest, MUSHRA and the questionnaire still space a wrapped line closer than a hand-broken one (19 against 28 px at 14 pt).** [measured on `InfoWindow`] (37)
+   - ~~**A11. The task prompts of N-AFC, ABX, ScaleTest, MUSHRA and the questionnaire still space a wrapped line closer than a hand-broken one (19 against 28 px at 14 pt).**~~ **DECLINED** by the owner, 2026-12-23 [measured on `InfoWindow`] (37)
+     Appearance only; not worth a change of five UIs.
      Task 37 fixed it for `InfoWindow` with `_markdown_document()` in `whispy/ui/base.py`; the other UIs set their fonts later (some scale with the window height), so they need the helper applied after the font is known.
-   - **A12. On an info screen the Continue button ends about 90 px to the right of the text column, because the box includes the right margin of the quote block.** [measured on a 3600 x 2260 screenshot] (check 37)
-   - **A13. A word wider than the available width (a long URL) is not broken and is cut off at the label edge of an info screen.** [read only] (37)
-   - **A14. `content_area_size: "75"` reads as 7 % x 5 %, and `window_size: [-5, -5]` resolves to (-5, -5) for N-AFC, ABX and ScaleTest.** [measured] (9)
+   - ~~**A12. On an info screen the Continue button ends about 90 px to the right of the text column, because the box includes the right margin of the quote block.**~~ **DECLINED** by the owner, 2026-12-23 [measured on a 3600 x 2260 screenshot] (check 37)
+     Appearance only.
+   - ~~**A13. A word wider than the available width (a long URL) is not broken and is cut off at the label edge of an info screen.**~~ **DECLINED** by the owner, 2026-12-23 [read only] (37)
+     A short link avoids it.
+   - ~~**A14. `content_area_size: "75"` reads as 7 % x 5 %, and `window_size: [-5, -5]` resolves to (-5, -5) for N-AFC, ABX and ScaleTest.**~~ **DONE** (branch `check-before-first-screen`, 2026-12-23) [measured] (9)
+     `check_experiment` refuses both values in the setup cell.
      Fix direction: refuse a string and a non-positive size with the same fallback task 9 added for other bad values.
 
    **Group B: a developer or a test meets it.**
 
    - **B1. `tests/test_screen_selection.py` fails when the machine is busy: its 20 s watchdog (`QTimer.singleShot(20000, lambda: os._exit(3))`) ended the subprocess once while Qt font loading took 24 s.** [measured, once, during the merge] (merge)
      A second run of the same commit passed in 30.9 s. Fix direction: a longer watchdog, or one that starts after the fonts are loaded.
-   - **B2. `whispy/utils/plotting.py:165-169` (at `6b46e3c`) reads a config with a bare `yaml.safe_load`, not with `read_config`, so a duplicate key there is not found.** [read only] (11)
-   - **B3. `.claude/backlog/repro/item-12/tests_mutate.py` mutation 19 prints `SKIP (2 matches)`: its old string occurs twice in `whispy/runners.py`, so the mutation never runs.** [measured] (18)
+   - ~~**B2. `whispy/utils/plotting.py:165-169` (at `6b46e3c`) reads a config with a bare `yaml.safe_load`, not with `read_config`, so a duplicate key there is not found.**~~ **DECLINED** by the owner, 2026-12-23 [read only] (11)
+     The setup cell reads the same config with `read_config` and refuses a duplicate key.
+   - ~~**B3. `.claude/backlog/repro/item-12/tests_mutate.py` mutation 19 prints `SKIP (2 matches)`: its old string occurs twice in `whispy/runners.py`, so the mutation never runs.**~~ **DECLINED** by the owner, 2026-12-23 [measured] (18)
+     The repro programs have done their work.
      `tests_mutate_2.py` seems to have a fixed version.
-   - **B4. `results_checks.py` section 7 needs `P` from section 1, so it cannot run alone.** [measured] (3)
+   - ~~**B4. `results_checks.py` section 7 needs `P` from section 1, so it cannot run alone.**~~ **DECLINED** by the owner, 2026-12-23 [measured] (3)
+     The repro programs have done their work.
 
    **Group C: docs.**
 
-   - **C1. Small mismatches between the docs and the code.** [read only]
+   - ~~**C1. Small mismatches between the docs and the code.**~~ **DECLINED** by the owner, 2026-12-23 [read only]
+     The two parts that are left cause no wrong result.
      ~~`docs/USER_MANUAL.md` section 10 shows the timestamp as `20260707-143000`, the code writes `20260707_143000` (2).~~ **DONE** (branch `cleanup`, 2026-12-23)
      `CLAUDE.md` says a hidden question has the answer `None`, but `pandas.DataFrame(rows)` makes it `NaN`; the CSV shows an empty cell either way (30).
      `abx_summary` groups by `section_name`, but the ABX plot labels are `block_name / section_name` when a `block_name` column exists (27).
@@ -541,13 +555,15 @@ Numbers are never reused. Closed items are struck through; long ones move to `cl
      `design.yml`: `submit_hint_spacing: 16` has no effect below `task_spacing: 24` [measured in ABX]; `screen` and `window_size` cannot be overridden per test in a full experiment [measured].
      `thanks.yml`: its counterpart is `welcome.yml`, not `participant_id.yml`.
    - **B3. Stale texts in the notebooks and the README.** [read only]
+     Scope set by the owner, 2026-12-23: correct the MUSHRA text and the spelling, name `bipolar_slider` in the scale testing notebooks. The README and its picture stay as they are (the consent form is a template).
      Both MUSHRA notebooks say that Continue is enabled once everything was heard; every tile must also be dragged.
      The scale testing notebooks do not name `bipolar_slider`. "intervall" and "threshhold" are misspelled.
      The README says that the participant stays anonymous, but the consent file holds the full name beside the id; its session picture has no participant id window.
 
    **Group C: plots.**
 
-   - **C1. The MUSHRA response time plots count two screens of one split section as one, because the results have no `trial_id`.** [measured: 2 screens, 1 kept; only for sections with more than 7 sounds]
+   - ~~**C1. The MUSHRA response time plots count two screens of one split section as one, because the results have no `trial_id`.**~~ **DECLINED** by the owner, 2026-12-23 [measured: 2 screens, 1 kept; only for sections with more than 7 sounds]
+     Only for sections with more than 7 sounds; the results file and the rating plots are correct.
 
    One fix per branch.
    Strike an entry through here when it closes, with the branch and the date.
@@ -558,7 +574,8 @@ Numbers are never reused. Closed items are struck through; long ones move to `cl
 
    **Group A: wrong or lost data, or a window that stays.**
 
-   - **A1. The results do not mark an answer that was given without sound.** [measured: every play failed, 1 normal ABX row]
+   - ~~**A1. The results do not mark an answer that was given without sound.**~~ **DECLINED** by the owner, 2026-12-23 [measured: every play failed, 1 normal ABX row]
+     The setup cell checks the output device and a failed play is printed below the cell, so a sound fails only if something breaks during a session. A new column in every results file is not worth that.
      The warning below the cell names a sound at the 1st, 10th, 100th, ... failure, so not every affected screen.
      Fix direction: a column such as `played` in the results of all four tests. This changes the format of the results files, so the owner decides.
    - **A2. Running the welcome cell of a full experiment twice leaves a fullscreen window that `host.close()` does not close.** [reproduced offscreen: 1 `ExperimentHost` still visible]
@@ -571,12 +588,15 @@ Numbers are never reused. Closed items are struck through; long ones move to `cl
 
    **Group B: small.**
 
-   - **B1. A refused staircase run leaves an empty results file.** [reproduced: 0 bytes]
+   - ~~**B1. A refused staircase run leaves an empty results file.**~~ **DECLINED** by the owner, 2026-12-23 [reproduced: 0 bytes]
+     An empty file is harmless, and the plots name the cause.
      `ResultsAutosaver` reserves its path at construction, before `run_staircase` refuses the used staircase.
      Fix direction: remove the reserved file if nothing was saved.
-   - **B2. `rt` is measured with `time.time()`, so a correction of the computer clock during a trial gives a wrong or negative `rt`.** [read only]
+   - ~~**B2. `rt` is measured with `time.time()`, so a correction of the computer clock during a trial gives a wrong or negative `rt`.**~~ **DECLINED** by the owner, 2026-12-23 [read only]
+     Too rare: the clock must be corrected during a trial.
      Fix direction: `time.monotonic()` in the four test UIs and in `Staircase`.
-   - **B3. ipykernel 7.2.0 with an active Qt loop can leave a cell waiting until the next message arrives.** [measured by the session of `interrupt-ends-test`, with `%gui qt6` alone and no whispy: 24 of 25 cells sent back to back did not end within 1 s]
+   - ~~**B3. ipykernel 7.2.0 with an active Qt loop can leave a cell waiting until the next message arrives.**~~ **DECLINED** by the owner, 2026-12-23 [measured by the session of `interrupt-ends-test`, with `%gui qt6` alone and no whispy: 24 of 25 cells sent back to back did not end within 1 s]
+     Not whispy, and a full experiment ran through in JupyterLab.
      It could stop "Run All" between two cells. Not seen in VS Code yet.
    - ~~**B4. A hint window has a dark stripe above and below its content on macOS in dark mode.**~~ **DONE** (branch `one-popup-per-screen`, 2026-12-23) [found by the owner; reproduced on macOS: edge color `#323232`]
      The window has the background color of its content.
