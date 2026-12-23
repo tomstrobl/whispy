@@ -23,6 +23,8 @@ from typing import Any, Dict, List, Union
 from .experiment_scheduler import ExperimentScheduler
 from .utils._question_ids import check_unique_question_ids
 from .utils.config import read_config
+from .utils.config_checks import (
+    attribute_problems, per_stimulus_problems, question_problems)
 
 __all__ = [
     'abx_screens', 'mushra_screens', 'scale_test_screens', 'staircase_screen']
@@ -35,6 +37,25 @@ def _block(config: Dict[str, Any], key: str, name: str) -> Dict[str, Any]:
         raise ValueError(
             f"{name} needs a `{key}:` block (a mapping) in the config.")
     return value
+
+
+def _task(trial: Dict[str, Any], name: str) -> Any:
+    """Return the prompt ``trial.task``, or raise if there is none."""
+    task = trial.get('task')
+    # an empty task would show a screen without a question
+    if task is None or not str(task).strip():
+        raise ValueError(
+            f"{name} needs `trial.task` in the config: the text that the "
+            f"participant sees, but it is {'missing' if 'task' not in trial else 'empty'}.")
+    return task
+
+
+def _raise_if(problems: List[str], name: str) -> None:
+    """Raise one ``ValueError`` that lists the problems of a config."""
+    if problems:
+        raise ValueError(
+            f"{name} found {len(problems)} problem(s) in the config:\n"
+            + "\n".join(f"- {problem}" for problem in problems))
 
 
 def _plain(value: Any) -> Any:
@@ -81,16 +102,25 @@ def mushra_screens(
     Raises
     ------
     ValueError
-        If the ``experiment:`` block is missing.
+        If the ``experiment:`` block is missing or malformed, or if the
+        config has an ``attributes:`` block and a section uses an attribute
+        that is not defined there, or an attribute lacks a setting that the
+        rating window reads.
     """
     cfg = read_config(config)
     if not isinstance(cfg, dict) or not cfg.get('experiment'):
         raise ValueError(
             "mushra_screens needs an `experiment:` block in the config.")
 
-    screens = []
+    # built first: it refuses a malformed `experiment:` block
     scheduler = ExperimentScheduler(
         experiment=cfg['experiment'], **scheduler_options)
+    # the rating window reads the scale of its attribute without a default;
+    # `attributes:` is not in the config if the caller hands it to the window
+    if 'attributes' in cfg:
+        _raise_if(attribute_problems(cfg), 'mushra_screens')
+
+    screens = []
     for scheduled in scheduler:
         screen = dict(scheduled)
         screen['test'] = [_plain(stimulus) for stimulus in scheduled['test']]
@@ -135,8 +165,9 @@ def abx_screens(config: Union[str, Dict[str, Any]]) -> List[Dict[str, Any]]:
     Raises
     ------
     ValueError
-        If ``pairs:`` or ``trial:`` is missing or malformed, if a pair's
-        ``a`` or ``b`` is empty, or if ``repetitions`` is less than 1.
+        If ``pairs:`` or ``trial:`` is missing or malformed, if
+        ``trial.task`` or a pair's ``a`` or ``b`` is empty, or if
+        ``repetitions`` is less than 1.
     """
     cfg = read_config(config)
     trial = _block(cfg, 'trial', 'abx_screens')
@@ -156,8 +187,7 @@ def abx_screens(config: Union[str, Dict[str, Any]]) -> List[Dict[str, Any]]:
                 raise ValueError(
                     f"Pair {number} under `pairs:` has an empty `{key}:`. "
                     f"Give it a stimulus id.")
-    if 'task' not in trial:
-        raise ValueError("abx_screens needs `trial.task` in the config.")
+    task = _task(trial, 'abx_screens')
 
     experiment = cfg.get('experiment') or {}
     if not isinstance(experiment, dict):
@@ -182,7 +212,7 @@ def abx_screens(config: Union[str, Dict[str, Any]]) -> List[Dict[str, Any]]:
     return [
         {
             'a': pair['a'], 'b': pair['b'], 'x': x,
-            'task': trial['task'],
+            'task': task,
             'block': 0, 'section': 0,
             'trial_id': index,
             'block_name': trial.get('block_name', 'ABX'),
@@ -237,39 +267,50 @@ def scale_test_screens(
     Raises
     ------
     ValueError
-        If ``trial.task`` or ``experiment:`` is missing, or if a question
-        list (``questions:`` or one in ``per_stimulus_questions``) holds one
-        question ``id`` twice.
+        If ``trial.task`` or ``experiment:`` is missing or empty, if a
+        question list (``questions:`` or one in ``per_stimulus_questions``)
+        is not a list, holds one question ``id`` twice or has a setting that
+        the window would replace by a default (an unknown
+        ``interaction_method``, a ``scale_range`` that is not two whole
+        numbers from low to high, ...), or if ``per_stimulus_questions``
+        names a stimulus that the ``experiment:`` block does not use.
     """
     cfg = read_config(config)
     trial = _block(cfg, 'trial', 'scale_test_screens')
-    if 'task' not in trial:
-        raise ValueError(
-            "scale_test_screens needs `trial.task` in the config.")
+    task = _task(trial, 'scale_test_screens')
     if not cfg.get('experiment'):
         raise ValueError(
             "scale_test_screens needs an `experiment:` block in the config.")
 
     own_questions = cfg.get('per_stimulus_questions')
-    if not isinstance(own_questions, dict):
-        own_questions = None
 
     # ScaleTest keeps one answer per question id: refuse a repeated id here,
     # before a window opens, and not when the participant reaches the screen.
     check_unique_question_ids(cfg.get('questions'), 'questions')
-    for stimulus, questions in (own_questions or {}).items():
-        check_unique_question_ids(
-            questions, f'per_stimulus_questions: {stimulus}')
+    if isinstance(own_questions, dict):
+        for stimulus, questions in own_questions.items():
+            check_unique_question_ids(
+                questions, f'per_stimulus_questions: {stimulus}')
 
-    screens = []
     scheduler = ExperimentScheduler(
         experiment=cfg['experiment'], **scheduler_options)
+    # during a session ScaleTest replaces a bad question by a default, so the
+    # participant would answer another question than the config asks
+    problems = per_stimulus_problems(
+        own_questions,
+        [_plain(stimulus) for section_screen in scheduler
+         for stimulus in section_screen['test']])
+    if cfg.get('questions') is not None:
+        problems = question_problems(cfg['questions']) + problems
+    _raise_if(problems, 'scale_test_screens')
+
+    screens = []
     for section_screen in scheduler:
         for stimulus in section_screen['test']:
             stimulus = _plain(stimulus)
             screen = {
                 'stimulus': stimulus,
-                'task': trial['task'],
+                'task': task,
                 'block': section_screen['block'],
                 'section': section_screen['section'],
                 'block_name': section_screen['block_name'],
@@ -319,16 +360,15 @@ def staircase_screen(
     Raises
     ------
     ValueError
-        If ``trial.standard`` or ``trial.task`` is missing, if
-        ``trial.standard`` is empty, or if ``test.n_choices`` is less
-        than 2.
+        If ``trial.standard`` or ``trial.task`` is missing or empty, or if
+        ``test.n_choices`` is less than 2.
     """
     cfg = read_config(config)
     trial = _block(cfg, 'trial', 'staircase_screen')
-    for key in ('standard', 'task'):
-        if key not in trial:
-            raise ValueError(
-                f"staircase_screen needs `trial.{key}` in the config.")
+    if 'standard' not in trial:
+        raise ValueError(
+            "staircase_screen needs `trial.standard` in the config.")
+    task = _task(trial, 'staircase_screen')
     # an empty standard would play nothing: those intervals stay silent
     if trial['standard'] is None:
         raise ValueError(
@@ -341,7 +381,7 @@ def staircase_screen(
     return {
         'test': [trial['standard']] * (n_choices - 1) + [level],
         'correct': level,
-        'task': trial['task'],
+        'task': task,
         'block': 0,
         'section': 0,
         'block_name': trial.get('block_name', 'Staircase'),

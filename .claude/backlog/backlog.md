@@ -450,10 +450,13 @@ Numbers are never reused. Closed items are struck through; long ones move to `cl
    - **A4. `plot_staircase` marks every trial as a reversal when the `reversal` column holds text such as `FALSCH`.** [read only] (3)
      Where: `plot_df["reversal"].fillna(False).astype(bool)` in `whispy/utils/plotting.py`.
      Fix direction: map it through `_parse_bool`, as task 3 did for `correct_bool`.
-   - **A5. `Staircase.from_config` accepts `levels: [1, ~, 3]`: only `levels[0]` is checked, so a `None` level reaches a trial as a silent target.** [read only] (13)
+   - ~~**A5. `Staircase.from_config` accepts `levels: [1, ~, 3]`: only `levels[0]` is checked, so a `None` level reaches a trial as a silent target.**~~ **DONE** (branch `check-before-first-screen`, 2026-12-23) [read only] (13)
+     `Staircase.from_config` refuses every empty level and names its place in the list.
      `check_stimuli` now reports it, but the builder does not.
-   - **A6. `abx_screens` accepts `trial.task: ~` and shows an empty prompt.** [measured] (13)
-   - **A7. In `configs/scale_testing.yml` (lines 50-68 at `6b46e3c`) the comment describes per-stimulus questions as a mapping under `questions:` with a `_default` key, but the code reads a separate `per_stimulus_questions:` mapping with no `_default`.** [measured 2026-12-23: every screen shows the one fallback question] (4)
+   - ~~**A6. `abx_screens` accepts `trial.task: ~` and shows an empty prompt.**~~ **DONE** (branch `check-before-first-screen`, 2026-12-23) [measured] (13)
+     The screen builders of ABX, scale testing and staircase refuse a missing or empty `trial.task`.
+   - ~~**A7. In `configs/scale_testing.yml` (lines 50-68 at `6b46e3c`) the comment describes per-stimulus questions as a mapping under `questions:` with a `_default` key, but the code reads a separate `per_stimulus_questions:` mapping with no `_default`.**~~ **DONE** (branch `check-before-first-screen`, 2026-12-23) [measured 2026-12-23: every screen shows the one fallback question] (4)
+     The comment describes `per_stimulus_questions:` with `questions:` as the fallback, and a mapping under `questions:` is refused with the name of the right key.
      A researcher who follows the comment gets the fallback "Rate the stimulus" scale with no message.
    - **A8. `values: [-1, -.5, 0, .5, 1]` in `configs/drag_and_drop_mushra.yml` (line 103 at `6b46e3c`) is read by PyYAML as the strings `'-.5'` and `'.5'`.** [measured] (26)
      The UI converts them with `float()`, so the ratings are correct, but code that reads the config values directly gets text. Fix: write `-0.5` and `0.5`.
@@ -511,22 +514,27 @@ Numbers are never reused. Closed items are struck through; long ones move to `cl
      Every test UI plays through `_BaseUIWindow._play_stimulus`, which prints a failed play below the cell (id, screen, reason; the 1st, 10th, 100th, ... per sound and run), and `check_stimuli` stops if there is no output device or if it refuses the channels or the sampling rate. A row is still saved without a mark.
      The errors are swallowed on purpose so that a participant is never blocked, but only `debug=True` prints them. A WAV with more channels than the device also passes `check_stimuli`.
      Fix direction: print or log each failed play, and test the output device against the sampling rate and channels in the setup cell.
-   - **A5. A MUSHRA section whose `attribute:` is not under `attributes:` passes the pre-flight check and `mushra_screens`, and stops with a bare `KeyError` at that screen, after welcome and consent.** [reproduced]
+   - ~~**A5. A MUSHRA section whose `attribute:` is not under `attributes:` passes the pre-flight check and `mushra_screens`, and stops with a bare `KeyError` at that screen, after welcome and consent.**~~ **DONE** (branch `check-before-first-screen`, 2026-12-23) [reproduced]
+     `mushra_screens` refuses it with the section and the closest name; `whispy.check_experiment` in the setup cell reports it with all other mistakes of all configs (every key, value and missing setting).
      Fix direction: check it in `mushra_screens`, with an error that names the section and the known attributes.
    - **A6. The participant id window accepts letters such as Ö, but `_sanitize` in `whispy/utils/results.py` drops them: `ÖPo1` and `ÜPo1` both save as `abx_Po1_...`.** [reproduced; no file is overwritten]
      Fix direction: keep Unicode letters in the file name, or write them as ASCII (Oe, Ue).
-   - **A7. `welcome.yml` and `thanks.yml` are read only after the window is open, so a mistake in them leaves an empty fullscreen window.** [measured with `mesage:` in place of `message:`]
+   - ~~**A7. `welcome.yml` and `thanks.yml` are read only after the window is open, so a mistake in them leaves an empty fullscreen window.**~~ **DONE** (branch `check-before-first-screen`, 2026-12-23) [measured with `mesage:` in place of `message:`]
+     The setup cell checks both with `check_experiment(info_screens=...)`; the comments at `fullscreen:` say that only the building block reads it.
      Fix direction: read both in the setup cell. Their `fullscreen:` key has no effect with `parent=host`; the comment does not say so.
-   - **A8. A slider in scale testing gives whole numbers only: `scale_range: [0, 1]` has two values, and `[0, 0.5]` silently becomes 1 to 5.** [measured]
+   - ~~**A8. A slider in scale testing gives whole numbers only: `scale_range: [0, 1]` has two values, and `[0, 0.5]` silently becomes 1 to 5.**~~ **DONE** (branch `check-before-first-screen`, 2026-12-23) [measured]
+     A `scale_range` that is not two whole numbers, and a slider with two positions, are refused; the comment says that a slider moves in whole numbers.
      `configs/scale_testing.yml` calls the slider continuous.
    - **A9. A matriculation number loses its leading zeros: `0012345` is saved as `12345.0`.** [measured]
      Fix direction: `type: text` in `questionnaire_consent.yml`.
 
    **Group B: a comment or a text is wrong.**
 
-   - **B1. `configs/drag_and_drop_mushra.yml` calls `block_name` optional; without it the scheduler raises `IndexError: list index out of range`.** [reproduced]
+   - ~~**B1. `configs/drag_and_drop_mushra.yml` calls `block_name` optional; without it the scheduler raises `IndexError: list index out of range`.**~~ **DONE** (branch `check-before-first-screen`, 2026-12-23) [reproduced]
+     `ExperimentScheduler` calls such a block `Block <n>`, `n` being its place in the config.
      Fix direction: make it optional in `ExperimentScheduler`, as the comment says.
-   - **B2. Wrong comments in the configs.** [read only, except where noted]
+   - ~~**B2. Wrong comments in the configs.**~~ **DONE** (branch `check-before-first-screen`, 2026-12-23) [read only, except where noted]
+     Each comment was compared with the code and corrected.
      `abx.yml`: `seed: 0` does not say that every participant gets the same order and that `null` gives a new one [measured]; "narrower content area" is lower, not narrower; the notebook no longer fills in the progress.
      `staircase_n_afc.yml`: "first `big_steps` reversals" means `reversals_for_big_step`; `n_choices` "must match the trial below" is stale.
      `scale_testing.yml`: the per-stimulus lists do not replace `questions:`, which must stay as the fallback [measured].

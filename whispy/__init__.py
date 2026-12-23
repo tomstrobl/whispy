@@ -6,6 +6,7 @@ from . import ui
 from . import interfaces
 from . import utils
 from .utils import abx_summary, scale_test_summary
+from .checks import check_experiment
 from .runners import (
     WindowClosedError, run_abx, run_mushra, run_scale_test, run_staircase)
 
@@ -15,6 +16,7 @@ __all__ = [
     'WindowClosedError',
     'abx_screens',
     'abx_summary',
+    'check_experiment',
     'mushra_screens',
     'run_abx',
     'run_mushra',

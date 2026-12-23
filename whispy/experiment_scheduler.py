@@ -1,4 +1,5 @@
 from whispy.utils import read_config
+from whispy.utils.config_checks import schedule_problems
 import numpy as np
 import time
 from typing import Optional, List, Dict
@@ -130,7 +131,15 @@ def _course(
         ``section``, ``reference``, ``test``, ``block_changed``,
         ``section_changed``, ``attribute``, ``block_name``, ``section_name``
         and ``progress`` (``{"current": ..., "total": ...}``, the screen's
-        position in the whole schedule for the trial-progress bar).
+        position in the whole schedule for the trial-progress bar). A block
+        without a ``block_name`` is called ``Block <n>``, ``n`` being its
+        place in the config.
+
+    Raises
+    ------
+    ValueError
+        If ``experiment`` is ``None``, or if a block or a section is
+        malformed. The message lists every problem.
     """
 
     # load config
@@ -148,6 +157,13 @@ def _course(
             raise ValueError(
                 "experiment config dict has no `experiment:` block")
         experiment = experiment["experiment"]
+
+    # refuse a block or section that would be left out or could not be shown
+    problems = schedule_problems(experiment)
+    if problems:
+        raise ValueError(
+            "The `experiment:` block is not valid:\n"
+            + "\n".join(f"- {problem}" for problem in problems))
 
     # initialize experimental_course
     experimental_course = []
@@ -173,7 +189,10 @@ def _course(
         block_raw = experiment[b_idx]["block"]
         # filter out everything that is not a section (block meta data)
         block = [b for b in block_raw if 'section' in b]
-        block_name = [b['block_name'] for b in block_raw if 'block_name' in b]
+        # `block_name` is optional: the default is the place in the config
+        block_name = [b['block_name'] for b in block_raw
+                      if b.get('block_name') is not None]
+        block_name = block_name[0] if block_name else f"Block {b_idx + 1}"
 
         # randomize sections
         n_sections = len(block)
@@ -233,7 +252,7 @@ def _course(
                      "block_changed": bool(block_changed),
                      "section_changed": bool(section_changed),
                      "attribute": section.get("attribute"),
-                     "block_name": block_name[0],
+                     "block_name": block_name,
                      "section_name": section.get("section_name"),}
                 )
 

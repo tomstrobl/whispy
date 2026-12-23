@@ -64,7 +64,7 @@ OSCHandler:
 # `test`/`ui` are read by the NAFC window. Colors/fonts come from design.yml;
 # anything you set under `ui:` overrides that global theme for this experiment.
 test:
-  n_choices: 3            # number of intervals (must match the trial below)
+  n_choices: 3            # number of intervals in each trial (2 or more)
   shuffle_choices: true   # randomize button order so position carries no info
   single_replay: false    # true = each interval plays at most twice (first
                           # listen + one replay); false = unlimited replays
@@ -115,5 +115,5 @@ staircase:
   max_reversals: 6           # stop after this many reversals ...
   max_trials: 20             # ... or this many trials, whichever comes first
   reversals_for_threshold: 4 # how many final reversals threshold() averages
-  big_step: 2                # optional: step size for first `big_steps` reversals
-  reversals_for_big_step: 2  # optional: how many reversals to use `big_step` for constant step size reversals_for_big_step = 0
+  big_step: 2                # optional: step size until `reversals_for_big_step` reversals have happened
+  reversals_for_big_step: 2  # optional: how many reversals `big_step` is used for; 0 = always use `step`

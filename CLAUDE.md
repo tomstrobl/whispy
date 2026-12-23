@@ -23,7 +23,7 @@ The rule that follows from this: **a new behaviour is a new config key with a sa
 Use the `whispy` conda environment (Python 3.13, built with `pip install -e .`). The base Anaconda Python cannot load PyQt6 on this machine.
 
 ```bash
-conda run -n whispy python -m pytest -q        # 372 tests, about 5 s, no display or sound device needed
+conda run -n whispy python -m pytest -q        # about 1100 tests, about 12 s, no display or sound device needed
 conda run -n whispy python -m pytest tests/test_staircase.py -q
 conda run -n whispy python -m pip install -e . # after changing dependencies in pyproject.toml
 ```
@@ -37,13 +37,14 @@ The tests cannot judge how a window looks, how a layout scales, or how anything 
 whispy/
   experiment_scheduler.py   ExperimentScheduler: experiment: block -> randomized screen dicts
   staircase.py              Staircase: adaptive up/down rule, simulate_staircase (dry run); no Qt or audio imports
+  checks.py                 check_experiment: every config of a session, checked before the first window
   screens.py                mushra_screens, abx_screens, scale_test_screens, staircase_screen: config -> screen dicts
   runners.py                run_mushra, run_abx, run_scale_test, run_staircase: show the screens in one window, collect the results
   interfaces/               StimuliHandler (ABC), SoundDevice, OSCHandler, build_stimuli_handler()
   ui/base.py                _BaseUIWindow, ensure_qapplication, resolve_screen, build_progress_widget
   ui/                       ExperimentHost, InfoWindow, Questionnaire, DragAndDropMUSHRA, NAFC, ABX,
                             ScaleTest, ParticipantID
-  utils/                    read_config, load_design, results.py (saving), stimuli_checks.py (check_stimuli), summaries.py (abx_summary, scale_test_summary), plotting.py, _markdown.format_markdown
+  utils/                    read_config, load_design, results.py (saving), stimuli_checks.py (check_stimuli), config_checks.py (every config key and its allowed values), summaries.py (abx_summary, scale_test_summary), plotting.py, _markdown.format_markdown
 configs/                    one self-contained YAML per experiment, design.yml (shared look),
                             welcome.yml, thanks.yml, questionnaires/
 examples/                   building_block_<test>.ipynb, full_experiment_<test>.ipynb,
@@ -90,7 +91,8 @@ Every UI copies `block`, `section`, `trial_id`, `block_name`, `section_name` int
 | `ABX` | `a`, `b`, optional `x` (drawn at random if absent) | `abx_screens` (seeded X, repetitions, shuffle) |
 | `ScaleTest` | `stimulus`, optional `questions` (overrides the config's list) | `scale_test_screens`, by expanding scheduler screens into one stimulus each |
 
-`ExperimentScheduler` also sets `block_changed`, `section_changed` and `progress`, and splits a section into several screens above `max_conditions_per_gui` (7).
+`ExperimentScheduler` calls a block without a `block_name` `Block <n>` (its place in the config, not in the run).
+It also sets `block_changed`, `section_changed` and `progress`, and splits a section into several screens above `max_conditions_per_gui` (7).
 `Staircase.next_screen()` adds `progress` with `total = max_trials`, an upper bound.
 
 ### Result shapes
@@ -116,6 +118,19 @@ MUSHRA and ScaleTest accumulate: pass the running DataFrame back in.
 - Stimulus ids are written into the results. Demo configs use numbers; real ones should use descriptive names.
 - Every key in a config has an inline comment. Add one for a new key, in `design.yml` if it is a look or shared layout key, else in the experiment config.
 
+### Everything is checked before the first screen
+
+A mistake in a config must stop the notebook in its setup cell, never at a later screen and never silently.
+- `whispy.check_experiment(test, config, stimuli_dir, info_screens=, participant_id=, questionnaires=)` (`whispy/checks.py`) is the one call: `test` is `'abx'`, `'mushra'`, `'scale_test'` or `'staircase'`.
+  It checks `design.yml` and every config it is given, runs `check_stimuli` and the screen builder, and raises one `ValueError` with all problems of all files. It opens no window and needs no `QApplication`.
+  `whispy.ui.check_info_screen`, `check_participant_id` and `check_questionnaire` check one file alone, for a building block.
+- The rules live once, in `whispy/utils/config_checks.py`: a table per block (`DESIGN_KEYS`, `ABX_TEST_KEYS`, ...) maps each key to a rule, a function that returns `None` or the text that says what is allowed.
+  **A new config key needs an entry in its table**, or the check refuses it as unknown (it suggests the closest key).
+  `tests/test_config_keys.py` reads the source and fails when the code reads a key that no table has, when a table has a key that no code reads, and when a key that a window reads with `[...]` is not in the `..._REQUIRED_UI_KEYS`.
+- What breaks the structure (an undefined `attribute:`, a section without `test`, bad `questions:`, an empty `trial.task` or level) is also refused by the builder itself (`schedule_problems`, `attribute_problems`, `question_problems`), so a notebook without the check finds it too.
+- `load_design` ignores an empty value in a `ui:` block, so the check accepts one there; in `design.yml` itself an empty value is refused, except for the keys in `_EMPTY_IN_DESIGN`.
+- The failsafe at run time stays: the check runs before the participant sits down, the defaults protect the participant after that.
+
 ## Qt patterns that must hold
 
 - **One `QApplication` per process**, created by `ensure_qapplication()` and kept in a module global; inside IPython it enables the `qt6` event loop. Windows are built and dropped many times in one kernel.
@@ -138,13 +153,13 @@ MUSHRA and ScaleTest accumulate: pass the running DataFrame back in.
 - **Monitor selection**: `screen:` in `design.yml` (`primary`, `cursor`, an index or a name), resolved by `resolve_screen()`, which falls back to the primary screen for any invalid value. A visible host stays on its screen.
 - **Prompts are Markdown**, always passed through `format_markdown()` and shown with `Qt.TextFormat.MarkdownText`. Word-wrapped labels get a fixed width so their height is computable.
   Qt's Markdown reader makes each hand line break a paragraph with a margin, so a hand-broken line sits farther from the next one than a wrapped line. `InfoWindow` shows the rich text of `_markdown_document()` (`ui/base.py`), which moves that margin into the distance after each line so both have the same pitch, and wraps a long line at `info_max_text_width` average characters (`design.yml`, `null` for the screen width). The other UIs still use `MarkdownText`; use the helper there too when their prompts wrap.
-- **Failsafe over strict at run time**: a bad config value, a broken progress template, an unknown screen, a failing `play()` or `stop()` falls back to a default. Hard errors belong at load time (`SoundDevice`, `ExperimentScheduler`, `Staircase.__init__`), before a participant is seated.
+- **Failsafe over strict at run time**: a bad config value, a broken progress template, an unknown screen, a failing `play()` or `stop()` falls back to a default. Hard errors belong before a participant is seated: in `check_experiment`, and at load time (`SoundDevice`, `ExperimentScheduler`, the screen builders, `Staircase`).
 
 ## Audio
 
 - `StimuliHandler` has `play(stimulus)` and `stop(stimulus=None)`. New backends subclass it and get a branch in `build_stimuli_handler()`.
 - `SoundDevice(stimuli, base_dir, loop)` needs both arguments, loads every WAV at construction, and raises one `ValueError` listing every problem: a missing or unreadable file, a file cut off before the end its WAV header declares, a clipping file (`max(abs) >= 1`), mixed sampling rates. `stimuli_handler` is a required argument of `NAFC`, `ABX`, `ScaleTest` and `DragAndDropMUSHRA`; `None` raises a `TypeError` from `require_stimuli_handler()` in `ui/base.py`, before a window is built, that names the UI and `build_stimuli_handler(config, stimuli_dir)`.
-- `whispy.utils.check_stimuli(config, stimuli_dir, required_ids=None, strict=False)` is the pre-flight check in every test notebook's setup cell (called with `strict=True`, before the handler is built). It prints a report and returns a bool, or raises `ValueError` when `strict`. It follows `output:`, and it reads the ids an experiment uses from `pairs:`, a list-shaped `experiment:` and `trial.standard`/`trial.levels`, and it reports an empty (`None`) id in any of them except a section's `reference`, since `abx_screens` and `staircase_screen` refuse one too. The file rules live once, in `whispy/utils/stimuli_checks.py` (`_load_audio_stimuli`), and `SoundDevice` loads through it: change a rule there, never in a notebook.
+- `whispy.utils.check_stimuli(config, stimuli_dir, required_ids=None, strict=False)` is the pre-flight check of the stimuli; `check_experiment` runs it with `strict=True` in every test notebook's setup cell, before the handler is built. It prints a report and returns a bool, or raises `ValueError` when `strict`. It follows `output:`, and it reads the ids an experiment uses from `pairs:`, a list-shaped `experiment:` and `trial.standard`/`trial.levels`, and it reports an empty (`None`) id in any of them except a section's `reference`, since `abx_screens` and `staircase_screen` refuse one too. The file rules live once, in `whispy/utils/stimuli_checks.py` (`_load_audio_stimuli`), and `SoundDevice` loads through it: change a rule there, never in a notebook.
 - `check_stimuli` also asks the current output device (`_check_output_device`, only with `output: sounddevice`) whether it can play the channels and sampling rate of every file; it prints the device's name.
   A refusal and no output device are problems; a check that cannot run for another reason prints a note and passes.
   `SoundDevice` itself does not ask, so a handler can be built on a computer without a device.
@@ -162,7 +177,7 @@ MUSHRA and ScaleTest accumulate: pass the running DataFrame back in.
 - `ResultsAutosaver(name, participant_id=...)` reserves that path at construction; `save(results)` rewrites it atomically after each trial. In the full experiments it is the results file. `Staircase.run(run_trial, after_trial=autosaver.save)` hooks it into the staircase.
 - `results_dir` is relative to the working directory. Notebooks run from `examples/`, so files land in `examples/results/`.
 - The participant id is an in-memory value from the `ParticipantID` window (`configs/participant_id.yml`), which a full experiment shows after the welcome screen and before the consent questionnaire. It appears only in file names: no state file, no results column.
-  The window refuses an empty field and an answer that does not match its field's `pattern`; `whispy.ui.check_participant_id(config)` checks the patterns in the setup cell, and at run time a broken pattern accepts every answer.
+  The window refuses an empty field and an answer that does not match its field's `pattern`; `check_experiment(participant_id=...)` checks the patterns in the setup cell, and at run time a broken pattern accepts every answer.
   The consent questionnaire does not ask for the id. `participant_id_from_consent()` stays for a questionnaire of the user's own that asks `pid_1`..`pid_4`.
 - `Plotting().plot_*()` takes a DataFrame or a CSV path, saves a PNG to `<results_dir>/plots/` unless `save=False` (never overwriting: `_2`, `_3` as for CSVs), and only draws when given `ax=`. ABX accuracy uses Wilson intervals. There are no plots for scale testing.
 - `whispy.abx_summary(results)` and `whispy.scale_test_summary(results)` return the table a notebook shows after the run; they take a DataFrame or a CSV path too.
@@ -184,7 +199,8 @@ MUSHRA and ScaleTest accumulate: pass the running DataFrame back in.
 
 - Each test has a `building_block_<test>.ipynb` (config, run, save; the copy-paste source) and a `full_experiment_<test>.ipynb` (setup check with no window open, then welcome, participant id, consent, test, thank-you in one `ExperimentHost`, autosaving). The two share most cells: change both.
 - In a full experiment no code cell above the welcome cell may open a window or use `host`: a bad config or stimulus set must stop the notebook before the participant sees anything. `tests/test_notebooks.py` checks the cell order (it reads the notebooks, it does not run them).
-- The setup cell of a full experiment calls `whispy.ui.check_participant_id(config)` for the id window and `whispy.ui.check_questionnaire(config)` for every questionnaire the notebook shows later (`ui/questionnaire.py`; it checks the question types against `SUPPORTED_QUESTION_TYPES` and the `ui:` keys `Questionnaire` indexes directly). A new question type goes into that tuple too.
+- The setup cell of a full experiment calls `whispy.check_experiment` with every config that the notebook reads, the setup cell of a building block with its own config; `tests/test_notebooks.py` checks this.
+  A new question type goes into `SUPPORTED_QUESTION_TYPES` (`utils/config_checks.py`) too.
 - Imports: a full experiment has all of them at the top of its setup cell, so a failing import stops it before the participant arrives (`tests/test_notebooks.py` checks this).
   A building block imports in the cell that needs the name, so a pasted cell works alone.
 - They are committed without outputs.
