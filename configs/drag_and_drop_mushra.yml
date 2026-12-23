@@ -85,6 +85,7 @@ ui:
 #   task         : prompt shown on top (markdown; the **bold** part is the name)
 #   description  : extra info shown via the ℹ️ button
 #   values       : the numeric scale the rating is decoded to, low to high
+#                  (write -0.5, not -.5, which is read as text)
 #   labels       : tick labels, one per value (use null/~ for unlabeled ticks)
 #   neutral_value: the value origin of the scale (within `values`)
 attributes:
@@ -94,7 +95,7 @@ attributes:
       **Difference**
     description: Existence of a noticeable difference.
     labels: [none, null, null, null, very large]
-    values: [0, .25, .5, .75, 1]
+    values: [0, 0.25, 0.5, 0.75, 1]
     neutral_value: 0
 
   tone_color_bright-dark:
@@ -103,7 +104,7 @@ attributes:
       **Tone color bright-dark**
     description: Timbral impression which is determined by the ratio of high to low frequency components
     labels: [darker, null, null, null, brighter]
-    values: [-1, -.5, 0, .5, 1]
+    values: [-1, -0.5, 0, 0.5, 1]
     neutral_value: 0
 
 # ------------------------------ Experiment --------------------------------- #
