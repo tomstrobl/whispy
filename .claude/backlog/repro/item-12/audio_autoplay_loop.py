@@ -15,7 +15,7 @@ tmp = tempfile.mkdtemp()
 for name in ("ref", "proc"):
     sf.write(os.path.join(tmp, name + ".wav"), 0.1 * np.ones(22050), 44100)  # 0.5 s
 stim = {"SoundDevice": {"ref": {"file": "ref.wav"}, "proc": {"file": "proc.wav"}}}
-cfg = read_config("configs/n_afc.yml")
+cfg = read_config("configs/staircase_n_afc.yml")
 cfg["test"]["autoplay"] = True
 cfg["test"]["autoplay_gap"] = 0.3
 cfg["ui"] = dict(cfg.get("ui") or {}, window_size=[800, 600])
