@@ -40,12 +40,17 @@ try:
     staircase.run(stop_in_trial_6)
 except RuntimeError:
     pass
-shown.clear()
-rows = staircase.run(lambda screen: bool(shown.append(1)) or len(shown) % 3 > 0)
-print(f"A2 second run after a stop: {len(shown)} trials shown, {len(rows)} rows")
-shown.clear()
-rows = staircase.run(lambda screen: bool(shown.append(1)))
-print(f"A2 run of a finished staircase: {len(shown)} trials shown, {len(rows)} rows")
+finished = whispy.simulate_staircase("configs/staircase_n_afc.yml")
+for label, used in (("second run after a stop", staircase),
+                    ("run of a finished staircase", finished)):
+    shown.clear()
+    try:
+        used.run(lambda screen: bool(shown.append(1)) or len(shown) % 3 > 0)
+        outcome = "no error"
+    except RuntimeError as error:    # since the fix: refused
+        outcome = f"refused: {str(error)[:45]}..."
+    print(f"A2 {label}: {len(shown)} trials shown, "
+          f"{len(used.get_results())} rows, {outcome}")
 
 # A4: the sound device refuses every sound
 

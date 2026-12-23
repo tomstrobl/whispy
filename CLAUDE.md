@@ -73,6 +73,7 @@ All four functions share these rules (`_run_screens` owns them; `run_staircase` 
 - Any `BaseException` (also a kernel interrupt, a failing `after_trial`) closes the window, also a `parent`, and is raised again. The close itself cannot raise.
 - After such an error the rows of the completed screens are in `error.partial_results` (for a staircase they stay in `staircase.get_results()`).
 - A window that is closed during a screen, or is not open when it is shown (a `parent` that was closed before), raises `whispy.WindowClosedError` in the same way: the default trial functions check `window.released`, which only `unblock()` (Submit or Continue) sets, so an unanswered screen never gives a row.
+- A run needs a new `Staircase`: `Staircase._require_unused()` raises a `RuntimeError` when it already has trials, in `Staircase.run` and in `run_staircase` before a window opens (a `parent` is closed). A manual `next_screen()`/`update()` loop is not checked.
 - Optional hooks: `after_trial(results)` after every screen, `run_trial(screen, parent)` to replace how one screen is shown (it returns the screen's rows, or a bool for the staircase), `debug=`.
 - `run_mushra` shows an `InfoWindow` before each screen with `block_changed`; the text is `ui.block_message` in the MUSHRA config (`null` shows none, a broken template falls back to the default).
 
