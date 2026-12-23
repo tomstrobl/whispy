@@ -615,19 +615,11 @@ class NAFC(_BaseUIWindow):
 
         return False
 
-    def unblock(self) -> None:  # type: ignore[override]
-        """Stop playback and key handling for this trial, then release the loop."""
-        self._cancel_autoplay()
-        self._stop_stimuli_playback()
+    def _end_trial(self) -> None:
+        """Stop playback, key handling and the automatic run-through."""
+        super()._end_trial()
         self._remove_key_handling()
-        super().unblock()
-
-    def closeEvent(self, event: Any) -> None:  # type: ignore[override]
-        """Ensure the key filter is removed when the window actually closes."""
-        if self._allow_close:
-            self._cancel_autoplay()
-            self._remove_key_handling()
-        super().closeEvent(event)
+        self._cancel_autoplay()
 
     def _apply_choice_button_styles(self) -> None:
         """Apply default/selected color styles to all choice buttons."""

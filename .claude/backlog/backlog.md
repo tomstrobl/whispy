@@ -92,13 +92,15 @@ Numbers are never reused. Closed items are struck through; long ones move to `cl
      After `host.close()`: 5 popups still visible, 5 entries in `_orphaned_windows`.
      Fix direction: one live hint per trial, the popup takes Enter while it is open, and `unblock()` and `closeEvent` close a trial's popup; the hint must stay non-blocking.
      Repro: `ui_shell_checks.py popup_enter` and `ui_shell_checks.py popup_stack`.
-   - **A6. After a kernel interrupt or an error in the middle of a trial the trial stays alive: playback is not stopped, N-AFC autoplay goes on in the closed window, and the next questionnaire loses typed characters.** [reproduced; re-run]
+   - ~~**A6. After a kernel interrupt or an error in the middle of a trial the trial stays alive: playback is not stopped, N-AFC autoplay goes on in the closed window, and the next questionnaire loses typed characters.**~~ **DONE** (branch `interrupt-ends-test`, 2026-12-23) [reproduced; re-run]
      Where: `whispy/runners.py:126-130` (`_run_screens`, `except BaseException` closes only the host) and `:418` (`run_staircase`); the trial's `closeEvent` (`n_afc.py:634`, `abx.py:638`, `scale_testing.py:956`, `drag_and_drop_mushra.py:312`) never runs for a trial that lives in a `parent` host; `whispy/ui/base.py:527` (the host has no `stimuli_handler`, so its `closeEvent` stops nothing).
      `handler.stop()` calls after the interrupt: 0 for ABX and 0 for the staircase.
      N-AFC with `autoplay: true`: 3 more `play()` calls in the 3 s after the window closed.
      The trial's key filter stays installed: typing `ab12x` into the first field of the consent questionnaire left `''` after the ABX interrupt (5 `play()` calls) and `'abx'` after the staircase interrupt (2 `play()` calls).
      The `pid_1` to `pid_4` fields are such fields, so a wrong participant id in the file name is possible.
      Fix direction: on the error path end the current trial (cancel timers, stop playback, remove the key filter), for example by letting the host's close end the UI that owns its central widget; `error.partial_results` and the re-raise must not change.
+     Done: closing a host ends the trial shown in it (`_end_trial()` in `whispy/ui/base.py`: timers, playback, key filter).
+     Needs a person: one interrupt in VS Code.
      Repro: `ui_trials_checks.py interrupt`.
    - ~~**A7. A section that mixes number ids and name ids (`test: [2, 3, anchor]`) plays nothing for the number ids when the conditions are shuffled, which is the default, and the pre-flight check says "All good".**~~ **DONE** (branch `no-silent-playback`, 2026-12-23) [reproduced; re-run]
      The scheduler shuffles positions, so each id keeps its type; the order for a given seed does not change (0 differences in 2000 shuffles of number, name and decimal ids, now a test). `scheduler_mixed_ids_e2e.py`: 0 of 4 tiles silent, ids `[2, 3, 'anchor']`.
@@ -494,10 +496,11 @@ Numbers are never reused. Closed items are struck through; long ones move to `cl
 
    **Group A: a participant or a researcher can meet it.**
 
-   - **A1. An interrupt of the notebook kernel does not end a cell that waits for a window: the window stays, the cell stays busy and `host.close()` in the next cell never runs.** [reproduced in a real ipykernel with offscreen Qt; not yet on a real display]
+   - ~~**A1. An interrupt of the notebook kernel does not end a cell that waits for a window: the window stays, the cell stays busy and `host.close()` in the next cell never runs.**~~ **DONE** (branch `interrupt-ends-test`, 2026-12-23) [reproduced in a real ipykernel with offscreen Qt; not yet on a real display]
      Python handles the signal only inside a Qt callback, where the `KeyboardInterrupt` is printed and lost, and the `QEventLoop` in `_BaseUIWindow.wait_until_closed` (`whispy/ui/base.py`) goes on.
      `whispy/runners.py` and `CLAUDE.md` promise that the window closes; `tests/test_runners.py` raises the exception from the trial and so does not see it. Item 12 A6 also assumes that the interrupt arrives.
-     Fix direction: a `SIGINT` handler or a short Python timer during the wait that quits the loop and raises after `exec()`. Needs a person: one interrupt in VS Code.
+     Done: `wait_until_closed()` takes the signal during the wait, closes the window, also a shared host, and raises `KeyboardInterrupt`; `tests/test_interrupt.py` sends real signals.
+     Needs a person: one interrupt in VS Code.
    - ~~**A2. `run_staircase` with a staircase that already has trials goes on without a message: a stopped run continues with the old answers, a finished one shows 0 trials and returns the old rows.**~~ **DONE** (branch `refuse-used-staircase`, 2026-12-23) [reproduced: 11 trials shown and 16 rows after a stop in trial 6; 0 shown and 16 rows after a finished run]
      Closed: `Staircase.run` and `run_staircase` refuse a staircase that already has trials with a `RuntimeError` that says what to do, before a window opens; a `parent` is closed as after any error, the old rows stay in `staircase.get_results()` and none is written to the new file. Tests in `tests/test_staircase.py` and `tests/test_runners.py`.
      A re-run of the test cell saves the rows of the last participant as new results; after a finished run the new CSV is empty.

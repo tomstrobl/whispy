@@ -17,6 +17,9 @@ kc.wait_for_ready(timeout=60)
 
 def execute(code, limit, interrupt_after=None):
     """Run a cell; return whether it ended within ``limit`` seconds, and its errors."""
+    # ipykernel can miss a request that arrives while it returns to its Qt loop,
+    # also without whispy (`%gui qt6`), and then waits for the next one
+    time.sleep(0.5)
     message_id = kc.execute(code)
     start, sent, errors = time.time(), False, []
     while time.time() - start < limit:

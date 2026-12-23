@@ -17,7 +17,8 @@ All of them handle the window in the same way:
   run is complete.
 - If anything goes wrong (an error, or an interrupt of the notebook kernel),
   the window is closed before the error is raised again. A window that a
-  participant cannot close never stays on the screen.
+  participant cannot close never stays on the screen, and closing it ends the
+  trial that was shown in it (playback, timers, keys).
 - If the window is closed during a screen (with ``debug=True`` its close
   button works), or is not open when a screen should be shown (a ``parent``
   that was closed before), the run stops with a :class:`WindowClosedError`.

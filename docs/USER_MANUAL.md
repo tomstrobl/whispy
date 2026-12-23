@@ -109,9 +109,8 @@ read on.
    The window closes by itself after the last one.
 
    > **Note:** the test windows deliberately **cannot be closed with the ✕
-   > button** - a participant must finish the screen first. To abort during
-   > development, **restart** the notebook kernel; the interrupt (stop) button
-   > is not enough (see [Troubleshooting](#12-troubleshooting)).
+   > button** - a participant must finish the screen first.
+   > To abort, press the **interrupt (stop) button** of the notebook: the cell stops and the window closes (see [Troubleshooting](#12-troubleshooting)).
 5. The notebook then goes on by itself: it shows the percent correct, saves your answers as a CSV file in `examples/results/`, and draws the plots.
    If you run the cells one by one, run these cells too: nothing is saved before the save cell.
 
@@ -352,8 +351,7 @@ Then the notebook runs, in order:
 
    > **Important: a "No" does not stop the experiment.** whispy only saves the
    > answer *No (abort the listening experiment)*, and the test starts anyway.
-   > Ask the participant to call you in that case, then restart the kernel to
-   > stop, and delete the files.
+   > Ask the participant to call you in that case, then stop with the interrupt (stop) button of the notebook, and delete the files.
 
    The general survey (age, hearing, experience) is not part of the full
    experiments; `building_block_questionnaire.ipynb` shows it.
@@ -367,6 +365,7 @@ screen in between is drawn inside it - so the participant never sees your
 desktop, not even for a split second between two screens. If the test cell
 fails, the window closes by itself. If another cell fails, close the window by
 running `host.close()` in a new cell.
+If you interrupt a cell that shows a screen (the stop button of the notebook), the window closes by itself in every cell; to go on, start again from the top of the notebook.
 
 **Checklist per participant:**
 
@@ -462,10 +461,11 @@ The plots are saved in `examples/results/plots/`, without the participant ID in 
 ## 12. Troubleshooting
 
 **A test window is open and I can't close it.**
-By design - participants must finish the screen first. During development,
-**restart** the notebook kernel (VS Code: *Restart* at the top of the
-notebook), and the window disappears.
-The interrupt (stop) button is not enough: the cell keeps waiting for the window, and no other cell can run.
+By design - participants must finish the screen first.
+To stop, press the **interrupt (stop) button** of the notebook (VS Code: *Interrupt* at the top of the notebook, or the stop button beside the running cell).
+The cell ends with a `KeyboardInterrupt`, the sound stops and the window closes, also the shared window of a full experiment.
+The screens completed before are kept: in a full experiment they are in the results file; in a building block, save them as shown under `WindowClosedError` below.
+If the window stays open, **restart** the notebook kernel.
 
 For quick testing of a building block, add `debug=True` to the run call, e.g. `whispy.run_abx(screens, handler, config_path, debug=True)`.
 The ✕ button then works, and the participant can submit without listening or answering, so never use it in a real session.
