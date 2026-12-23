@@ -499,9 +499,8 @@ Numbers are never reused. Closed items are struck through; long ones move to `cl
    - **A2. `run_staircase` with a staircase that already has trials goes on without a message: a stopped run continues with the old answers, a finished one shows 0 trials and returns the old rows.** [reproduced: 11 trials shown and 16 rows after a stop in trial 6; 0 shown and 16 rows after a finished run]
      A re-run of the test cell saves the rows of the last participant as new results; after a finished run the new CSV is empty.
      Fix direction: start each run from the initial state, or refuse a used staircase with an error that says what to do.
-   - **A3. The consent form offers "No (abort the listening experiment)", but no full experiment reads the answer: the test starts.** [measured with a simulated participant: 16 ABX trials after a "No"]
-     Where: the consent cell of the four full experiments and `configs/questionnaires/questionnaire_consent.yml`.
-     Fix direction: a config key that names the answer that ends the session, with a closing screen. The owner decides how the session ends.
+   - ~~**A3. The consent form offers "No (abort the listening experiment)", but no full experiment reads the answer: the test starts.**~~ **DECLINED** by the owner, 2026-12-23 [measured with a simulated participant: 16 ABX trials after a "No"]
+     The consent form is a formality: a participant who comes to the study consents, so whispy needs no automation that ends the session. The user manual says that the answer is only saved.
    - **A4. A sound that cannot be played gives no message at all: the participant hears silence, can submit, and a normal row is saved.** [reproduced for ABX with a failing `sounddevice.play`]
      The errors are swallowed on purpose so that a participant is never blocked, but only `debug=True` prints them. A WAV with more channels than the device also passes `check_stimuli`.
      Fix direction: print or log each failed play, and test the output device against the sampling rate and channels in the setup cell.
