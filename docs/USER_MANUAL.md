@@ -425,6 +425,7 @@ the end instead, so nothing is on disk before that.
 
 A CSV is a plain table: open it in Excel, or in Python with
 `pandas.read_csv(...)`.
+pandas turns ids that look like numbers into numbers (`01` becomes `1`); read such a file with `whispy.utils.Plotting().read_results(...)`, which keeps the ids as they are in the file.
 In Excel, import it with *Data > From Text/CSV* and do not save over the original file.
 
 | Test | One row per | Most important columns |
@@ -445,6 +446,7 @@ In Excel, import it with *Data > From Text/CSV* and do not save over the origina
 **Summaries and plots.** The notebooks show a summary table for ABX (percent correct with a 95 % confidence interval) and scale testing (mean answers), and plots for ABX, MUSHRA and the staircase.
 The plots are saved in `examples/results/plots/`, without the participant ID in their names.
 `whispy.abx_summary(...)`, `whispy.scale_test_summary(...)` and the functions of `whispy.utils.Plotting()` also take the path of a saved CSV, so you can use them later.
+Stimuli are in numeric order if all their ids are numbers (1, 2, 10), otherwise in alphabetical order.
 
 ## 11. Changing the look and the wording
 

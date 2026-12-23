@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from datetime import datetime
 from pathlib import Path
-from typing import Optional, Union
+from typing import Iterable, Optional, Union
 
 import math
 
@@ -10,7 +10,8 @@ import matplotlib.pyplot as plt
 import pandas as pd
 from matplotlib.ticker import MaxNLocator
 
-from .summaries import _correctness, _load, _parse_bool, wilson_interval
+from .summaries import (_correctness, _load, _parse_bool, _sorted_ids,
+                        wilson_interval)
 
 
 def _threshold_label(threshold: float, tick_names: Optional[dict]) -> str:
@@ -32,6 +33,25 @@ def _threshold_label(threshold: float, tick_names: Optional[dict]) -> str:
     return f"Estimated threshold ({threshold:.2f})"
 
 
+def _pair_labels(first: Iterable, second: Iterable) -> tuple[list[str], list[str]]:
+    """Return ``"first / second"`` for each row, and the labels in order.
+
+    A missing part is left out of the label. The labels are in the order of
+    the first part, then of the second, each as :func:`_sorted_ids` sorts it.
+    """
+    def join(pair: tuple) -> str:
+        return " / ".join(part for part in pair if part is not None)
+
+    pairs = [tuple(None if pd.isna(part) else str(part) for part in pair)
+             for pair in zip(first, second)]
+    ranks = [{part: rank for rank, part in enumerate(_sorted_ids(parts))}
+             for parts in (first, second)]
+    ordered = sorted(set(pairs), key=lambda pair: [
+        rank.get(part, -1) for rank, part in zip(ranks, pair)])
+    # dict.fromkeys: two pairs can give one label
+    return [join(pair) for pair in pairs], list(dict.fromkeys(map(join, ordered)))
+
+
 class Plotting:
     """Collection of plotting helpers for staircase, ABX, and MUSHRA results.
 
@@ -49,7 +69,11 @@ class Plotting:
         results: Union[str, Path, pd.DataFrame],
         kind: Optional[str] = None,
     ) -> pd.DataFrame:
-        """Load CSV results or normalize an existing DataFrame for plotting."""
+        """Load CSV results or normalize an existing DataFrame for plotting.
+
+        The stimulus ids of a CSV are read as text, exactly as they are in
+        the file, so ``01`` and ``1.0`` stay two stimuli.
+        """
         if isinstance(results, pd.DataFrame):
             plot_df = results.copy()
         else:
@@ -78,8 +102,8 @@ class Plotting:
                 plot_df["block"] = plot_df["block_name"]
             if "stimulus" not in plot_df.columns:
                 if "reference" in plot_df.columns and "test" in plot_df.columns:
-                    plot_df["stimulus"] = (plot_df["reference"].astype(str)
-                                           + " / " + plot_df["test"].astype(str))
+                    plot_df["stimulus"], _ = _pair_labels(
+                        plot_df["reference"], plot_df["test"])
             return plot_df
 
         return plot_df
@@ -436,14 +460,14 @@ class Plotting:
         if created_fig:
             _, ax = plt.subplots(figsize=(10, 6))
 
-        if condition_col in plot_df.columns:
-            plot_df["group_label"] = (plot_df[condition_col].astype(str)
-                                      + " / " + plot_df[group_col].astype(str))
-        else:
-            plot_df["group_label"] = plot_df[group_col].astype(str)
+        conditions = (plot_df[condition_col] if condition_col in plot_df.columns
+                      else [None] * len(plot_df))
+        plot_df["group_label"], labels = _pair_labels(
+            conditions, plot_df[group_col])
 
         summary = []
-        for label, group in plot_df.groupby("group_label", dropna=False):
+        for label in labels:
+            group = plot_df[plot_df["group_label"] == label]
             n = len(group)
             p = float(group["correct_bool"].mean())
             lower, upper = wilson_interval(p, n, ci)
@@ -617,8 +641,11 @@ class Plotting:
         stimulus_col: Optional[str],
         rating_col: str,
         attribute_col: Optional[str],
-    ) -> tuple[pd.DataFrame, str, str]:
-        """Normalize MUSHRA ratings and resolve stimulus/attribute columns."""
+    ) -> tuple[pd.DataFrame, str, str, list[str]]:
+        """Normalize MUSHRA ratings and resolve stimulus/attribute columns.
+
+        The last item returned is the order of the stimuli on the axis.
+        """
         plot_df = self.read_results(results, kind="mushra")
         if rating_col not in plot_df.columns:
             raise ValueError("results must contain a rating column")
@@ -645,7 +672,14 @@ class Plotting:
                 plot_df["attribute"] = "all"
                 attribute_col = "attribute"
 
-        return plot_df, stimulus_col, attribute_col
+        stimuli = _sorted_ids(plot_df[stimulus_col])
+        if {"reference", "test"}.issubset(plot_df.columns):
+            # labels made of two ids are in the order of the ids
+            labels, ordered = _pair_labels(plot_df["reference"], plot_df["test"])
+            if labels == plot_df[stimulus_col].tolist():
+                stimuli = ordered
+
+        return plot_df, stimulus_col, attribute_col, stimuli
 
     def plot_mushra_mean_ratings(
         self,
@@ -662,7 +696,7 @@ class Plotting:
         save: bool = True,
     ) -> Optional[Path]:
         """Plot attribute-wise MUSHRA means and the underlying trial ratings."""
-        plot_df, stimulus_col, attribute_col = self._prepare_mushra_ratings(
+        plot_df, stimulus_col, attribute_col, all_stimuli = self._prepare_mushra_ratings(
             results, stimulus_col, rating_col, attribute_col)
 
         created_fig = ax is None
@@ -677,15 +711,13 @@ class Plotting:
             return None
 
         # One shared x-axis across all stimuli keeps the attribute lines comparable.
-        all_stimuli = sorted({str(stimulus)
-                              for _, group in attribute_groups
-                              for stimulus in group[stimulus_col].astype(str).unique()})
         x_positions = {stimulus: idx for idx, stimulus in enumerate(all_stimuli)}
         colors = plt.cm.Set2.colors
 
         for idx, (attribute_label, group) in enumerate(attribute_groups):
             color = colors[idx % len(colors)]
-            stimuli = sorted(group[stimulus_col].astype(str).unique())
+            rated = set(group[stimulus_col].astype(str))
+            stimuli = [stimulus for stimulus in all_stimuli if stimulus in rated]
             if not stimuli:
                 continue
 
@@ -759,7 +791,7 @@ class Plotting:
             one axes cannot show one subplot per attribute. Leave ``ax`` out,
             or pass the rows of one attribute only.
         """
-        plot_df, stimulus_col, attribute_col = self._prepare_mushra_ratings(
+        plot_df, stimulus_col, attribute_col, all_stimuli = self._prepare_mushra_ratings(
             results, stimulus_col, rating_col, attribute_col)
 
         attribute_groups = [
@@ -790,7 +822,8 @@ class Plotting:
 
         # Plot one boxplot per attribute in its own subplot.
         for axis, (attribute_label, group) in zip(axes, attribute_groups):
-            stimuli = sorted(group[stimulus_col].astype(str).unique())
+            rated = set(group[stimulus_col].astype(str))
+            stimuli = [stimulus for stimulus in all_stimuli if stimulus in rated]
             values = [
                 group.loc[group[stimulus_col].astype(str) == stimulus, rating_col].dropna().tolist()
                 for stimulus in stimuli

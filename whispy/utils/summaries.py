@@ -1,9 +1,11 @@
 """Short numeric summaries of results, as tables for a notebook to show."""
 from __future__ import annotations
 
+import math
+import re
 from pathlib import Path
 from statistics import NormalDist
-from typing import Optional, Union
+from typing import Iterable, Optional, Union
 
 import numpy as np
 import pandas as pd
@@ -41,8 +43,77 @@ def wilson_interval(p: float, n: int, ci: float = 0.95) -> tuple[float, float]:
     return max(0.0, center - half), min(1.0, center + half)
 
 
+# Columns that hold ids: read from a CSV as text, exactly as written, or
+# "01" and "1.0" would both come back as the number 1.
+_ID_COLUMNS = ("test", "reference", "stimulus", "a", "b", "x", "correct",
+               "selected", "question")
+# Columns that hold a name or a number: they stay numbers (a numeric staircase
+# level has a numeric axis) unless their text says more than the numbers.
+_NAME_COLUMNS = ("level", "block_name", "section_name", "attribute")
+
+
+def _read_csv(path: Path) -> pd.DataFrame:
+    """Read a results CSV without changing the ids in it.
+
+    Everything is read as pandas does it, except for the ids, which are text.
+    Only an empty cell is a missing id: a stimulus may be called ``NA`` or
+    ``None``, which pandas alone would take for a missing value.
+    """
+    results = pd.read_csv(path)
+    cells = pd.read_csv(path, dtype=str, keep_default_na=False)
+    for column in _ID_COLUMNS + _NAME_COLUMNS:
+        if column not in results.columns:
+            continue
+        if column == "correct" and "selected" not in results.columns:
+            continue  # a staircase: true or false, not an id
+        text = cells[column].where(cells[column] != "")
+        if column in _NAME_COLUMNS and _is_number_column(
+                results[column], text):
+            continue
+        # by position: a file with an index column has equal, but not
+        # equally typed, row labels in the two tables
+        results[column] = text.array
+    return results
+
+
+def _is_number_column(values: pd.Series, text: pd.Series) -> bool:
+    """Are ``values`` numbers that say the same as their CSV cells ``text``?
+
+    They do not if a cell is a name for pandas' missing value (``NA``), if
+    a cell has a leading zero or plus sign, which no saved number has, or if
+    two different cells are the same number (``1`` and ``1.0``).
+    """
+    return (pd.api.types.is_numeric_dtype(values)
+            and not pd.api.types.is_bool_dtype(values)
+            and values.count() == text.count()
+            and values.nunique() == text.nunique()
+            and not text.dropna().str.match(r"\+|-?0\d").any())
+
+
+def _sorted_ids(ids: Iterable) -> list[str]:
+    """Return the different ids as text, in the order to show them.
+
+    Ids that are all numbers are in numeric order (1, 2, 10), any others in
+    text order. Missing ids are left out.
+    """
+    texts = sorted({str(value) for value in ids if not pd.isna(value)})
+    numbers = {}
+    for text in texts:
+        try:
+            numbers[text] = float(text)
+        except ValueError:
+            return texts
+        # "nan", "inf" and "1_10" are names, but float() reads them
+        if not math.isfinite(numbers[text]) or "_" in text:
+            return texts
+    return sorted(texts, key=numbers.get)
+
+
 def _load(results: Results) -> pd.DataFrame:
     """Return the results as a DataFrame, reading a CSV path if given one.
+
+    The one place that reads a results CSV; :func:`_read_csv` says how it
+    keeps the ids.
 
     A ``ResultsAutosaver`` reserves its file at construction, so a run that
     stopped before the first trial leaves a file with no content; that raises
@@ -54,7 +125,7 @@ def _load(results: Results) -> pd.DataFrame:
     if not path.exists():
         raise FileNotFoundError(f"results file not found: {path}")
     try:
-        return pd.read_csv(path)
+        return _read_csv(path)
     except pd.errors.EmptyDataError:
         raise ValueError(
             f"the results file {path} is empty: the run stopped before the "
@@ -118,15 +189,16 @@ def _parse_bool(values: pd.Series, column: str) -> pd.Series:
 def _id_text(value) -> Optional[str]:
     """Return a stimulus or answer id as text, ``None`` when it is missing.
 
-    A whole float becomes an integer first, because a CSV column of numeric
-    ids with an empty cell is read as floats (``2.0``) while the other
-    column keeps integers (``2``).
+    A whole float becomes an integer first, also when a CSV gives it as text,
+    because pandas turns a column of integer ids with a missing one into
+    floats (``2.0``) while the other column keeps integers (``2``).
     """
     if value is None or (not isinstance(value, str) and pd.isna(value)):
         return None
     if isinstance(value, (float, np.floating)) and float(value).is_integer():
         return str(int(value))
-    return str(value)
+    text = str(value)
+    return text[:-2] if re.fullmatch(r"-?(0|[1-9]\d*)\.0", text) else text
 
 
 def _correctness(results: pd.DataFrame) -> pd.Series:
@@ -176,9 +248,10 @@ def abx_summary(
     Returns
     -------
     summary : pandas.DataFrame
-        One row per pair (sorted by name) and a last row ``'overall'``,
-        with the columns ``n`` (trials), ``n_correct``, ``percent_correct``
-        and ``ci_low``/``ci_high``, the Wilson confidence interval of
+        One row per pair (sorted by name, or in numeric order if every
+        name is a number) and a last row ``'overall'``, with the columns
+        ``n`` (trials), ``n_correct``, ``percent_correct`` and
+        ``ci_low``/``ci_high``, the Wilson confidence interval of
         ``percent_correct`` in percent. Chance is 50 %: a pair whose
         interval lies above 50 was discriminated.
     """
@@ -200,8 +273,8 @@ def abx_summary(
 
     rows = {}
     if group_col in results.columns:
-        for name, values in correct.groupby(results[group_col].astype(str)):
-            rows[name] = row(values)
+        groups = dict(iter(correct.groupby(results[group_col].astype(str))))
+        rows = {name: row(groups[name]) for name in _sorted_ids(groups)}
     summary = pd.DataFrame.from_dict(rows, orient="index", columns=[
         "n", "n_correct", "percent_correct", "ci_low", "ci_high"])
     overall = pd.DataFrame([row(correct)], index=["overall"])
@@ -223,9 +296,10 @@ def scale_test_summary(results: Results) -> pd.DataFrame:
     -------
     summary : pandas.DataFrame
         One row per stimulus and one column per question (both sorted by
-        name), holding the mean answer rounded to one decimal. With one
-        presentation per stimulus that is the given answer. An answer that
-        is not a number counts as missing.
+        name, or in numeric order if every name is a number), holding the
+        mean answer rounded to one decimal. With one presentation per
+        stimulus that is the given answer. An answer that is not a number
+        counts as missing.
     """
     results = _load(results)
     _require(results, "stimulus", "question", "answer")
@@ -236,4 +310,6 @@ def scale_test_summary(results: Results) -> pd.DataFrame:
     summary = answers.pivot_table(
         index="stimulus", columns="question", values="answer",
         aggfunc="mean", dropna=False)
-    return summary.round(1)
+    return summary.reindex(
+        index=_sorted_ids(summary.index),
+        columns=_sorted_ids(summary.columns)).round(1)
