@@ -77,12 +77,14 @@ config = copy.deepcopy(read_config("configs/drag_and_drop_mushra.yml"))
 config["experiment"][0]["block"][1]["section"]["attribute"] = "diference"
 stimuli = "examples/demo_stimuli/mushra"
 passed = quiet(check_stimuli, config, stimuli, strict=True)
-screens = whispy.mushra_screens(config)
-bad = next(screen for screen in screens if screen["attribute"] == "diference")
 try:
+    screens = whispy.mushra_screens(config)
+    bad = next(screen for screen in screens if screen["attribute"] == "diference")
     DragAndDropMUSHRA(screen=bad, stimuli_handler=handler,
                       drag_and_drop_mushra=config, blocking=False)
     print("A5 the screen opened")
+except ValueError as error:
+    print(f"A5 pre-flight {passed}, refused before a window: {error}")
 except KeyError as error:
     print(f"A5 pre-flight {passed}, {len(screens)} screens built, then KeyError {error}")
 

@@ -551,3 +551,26 @@ Numbers are never reused. Closed items are struck through; long ones move to `cl
 
    One fix per branch.
    Strike an entry through here when it closes, with the branch and the date.
+
+15. **Defects noticed while the branches of 2026-12-23 were worked and tested together.**
+   Source: the sessions of that day; merge base `e7e2109`.
+   Repro for A2 and B1: `.claude/backlog/repro/item-15/defects.py`.
+
+   **Group A: wrong or lost data, or a window that stays.**
+
+   - **A1. The results do not mark an answer that was given without sound.** [measured: every play failed, 1 normal ABX row]
+     The warning below the cell names a sound at the 1st, 10th, 100th, ... failure, so not every affected screen.
+     Fix direction: a column such as `played` in the results of all four tests. This changes the format of the results files, so the owner decides.
+   - **A2. Running the welcome cell of a full experiment twice leaves a fullscreen window that `host.close()` does not close.** [reproduced offscreen: 1 `ExperimentHost` still visible]
+     The second run binds `host` to a new window, and nothing holds the first one.
+     Fix direction: a new `ExperimentHost` closes the one that is still open.
+
+   **Group B: small.**
+
+   - **B1. A refused staircase run leaves an empty results file.** [reproduced: 0 bytes]
+     `ResultsAutosaver` reserves its path at construction, before `run_staircase` refuses the used staircase.
+     Fix direction: remove the reserved file if nothing was saved.
+   - **B2. `rt` is measured with `time.time()`, so a correction of the computer clock during a trial gives a wrong or negative `rt`.** [read only]
+     Fix direction: `time.monotonic()` in the four test UIs and in `Staircase`.
+   - **B3. ipykernel 7.2.0 with an active Qt loop can leave a cell waiting until the next message arrives.** [measured by the session of `interrupt-ends-test`, with `%gui qt6` alone and no whispy: 24 of 25 cells sent back to back did not end within 1 s]
+     It could stop "Run All" between two cells. Not seen in VS Code yet.
