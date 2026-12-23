@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import sys
 import os
+import signal
+import threading
 from typing import Any, Optional
 
 from PyQt6.QtCore import QEventLoop, QPoint, Qt, QTimer
@@ -322,6 +324,57 @@ def _markdown_trailing_space(doc: QTextDocument) -> int:
     return max(0, round(block_format.lineHeight()))
 
 
+class _InterruptGuard:
+    """Let an interrupt (``SIGINT``) end a blocking ``QEventLoop``.
+
+    While Qt waits in C++, Python runs no code and so handles no signal. And
+    when a callback runs, PyQt prints the ``KeyboardInterrupt`` raised in it
+    and drops it. So for the time of the wait, the signal handler only takes
+    a note, and a timer wakes Python regularly and quits the loop once the
+    note is there. The caller then checks ``interrupted`` and raises.
+
+    The previous handler is back after the ``with`` block. The guard does
+    nothing where no handler can be set or put back: outside the main thread,
+    if ``SIGINT`` is ignored, or if its handler was not set from Python. In
+    nested waits an interrupt ends the outer waits too, because the exception
+    of the inner one is lost in the callback that started it.
+    """
+
+    _WAKE_UP_MS = 100
+
+    def __init__(self, loop: QEventLoop) -> None:
+        self.interrupted = False
+        self._loop = loop
+        self._previous: Any = None
+        self._timer = QTimer()
+        self._timer.setInterval(self._WAKE_UP_MS)
+        self._timer.timeout.connect(self._on_wake_up)
+
+    def __enter__(self) -> "_InterruptGuard":
+        if threading.current_thread() is threading.main_thread():
+            previous = signal.getsignal(signal.SIGINT)
+            if previous not in (None, signal.SIG_IGN):
+                signal.signal(signal.SIGINT, self._on_sigint)
+                self._previous = previous
+                self._timer.start()
+        return self
+
+    def __exit__(self, *_exc_info: Any) -> None:
+        self._timer.stop()
+        if self._previous is not None:
+            signal.signal(signal.SIGINT, self._previous)
+
+    def _on_sigint(self, signum: int, frame: Any) -> None:
+        self.interrupted = True
+        outer = getattr(self._previous, "__self__", None)
+        if isinstance(outer, _InterruptGuard):
+            outer._on_sigint(signum, frame)
+
+    def _on_wake_up(self) -> None:
+        if self.interrupted:
+            self._loop.quit()
+
+
 class _BaseUIWindow(QMainWindow):
     """Shared Qt host-window lifecycle for Whispy UI classes.
 
@@ -346,6 +399,11 @@ class _BaseUIWindow(QMainWindow):
         self._wait_loop: Optional[QEventLoop] = None
         # set by unblock(): Submit or Continue ended the wait, see `released`
         self._released = False
+        # The UI whose content this window shows, from its construction until
+        # its unblock(): closing the window ends it, see `_end_shown_ui()`.
+        self._shown_ui: Optional["_BaseUIWindow"] = None
+        if self._host is not self:
+            self._host._shown_ui = self
         self._blocking = bool(blocking)
         self._debug = bool(debug)
         self._allow_close = bool(debug)
@@ -600,6 +658,14 @@ class _BaseUIWindow(QMainWindow):
         bool
             ``True`` if :meth:`unblock` ended the wait (see :attr:`released`),
             ``False`` if the window was closed or was not open.
+
+        Raises
+        ------
+        KeyboardInterrupt
+            If the wait was interrupted (the stop button of a notebook,
+            Ctrl+C). The window is closed first, also a shared host: a
+            participant cannot close it, and the code that would close it
+            does not run after the interrupt.
         """
         if not self._host.isVisible():
             return self._released
@@ -608,21 +674,55 @@ class _BaseUIWindow(QMainWindow):
             self._wait_loop = QEventLoop(self._host)
 
         self._host._active_child_loop = self._wait_loop
-        self._wait_loop.exec()
+        with _InterruptGuard(self._wait_loop) as guard:
+            self._wait_loop.exec()
+        if guard.interrupted:
+            try:
+                self.close()
+            except Exception:
+                pass
+            raise KeyboardInterrupt
         return self._released
 
     def unblock(self) -> None:
-        """Mark the wait as released and quit the local blocking event loop."""
+        """End the trial, mark the wait as released and quit its event loop."""
+        self._end_trial()
+        if self._host._shown_ui is self:
+            self._host._shown_ui = None
         self._released = True
         if self._wait_loop is not None and self._wait_loop.isRunning():
             self._wait_loop.quit()
 
+    def _end_trial(self) -> None:
+        """Stop everything of this UI that goes on without its window.
+
+        Called when Submit or Continue ends the trial (``unblock()``) and when
+        its window closes, also a shared host (``_end_shown_ui()``). A UI with
+        timers or an application-level key filter extends this method; it can
+        run more than once.
+        """
+        self._stop_stimuli_playback()
+
+    def _end_shown_ui(self) -> None:
+        """End the UI that still waits for its answer in this window.
+
+        This covers every way a trial in a shared host can stop without a
+        submit: an error or an interrupt closes the host, and the trial, which
+        is no visible window itself, gets no close event.
+        """
+        shown, self._shown_ui = self._shown_ui, None
+        if shown is None:
+            return
+        try:
+            shown._end_trial()
+        except Exception:  # an error may have left it half built
+            pass
+
     def _stop_stimuli_playback(self) -> None:
         """Stop ongoing stimulus playback, if this UI has a handler (failsafe).
 
-        Called when a trial ends (the test UIs' ``unblock()``) and when the
-        window actually closes, so no stimulus from a finished trial keeps
-        playing into the next screen or past the end of the experiment.
+        No stimulus from a finished trial may keep playing into the next
+        screen or past the end of the experiment.
         """
         handler = getattr(self, "stimuli_handler", None)
         if handler is None:
@@ -635,6 +735,9 @@ class _BaseUIWindow(QMainWindow):
     def close(self) -> None:  # type: ignore[override]
         """Close the host OS window. Must be called explicitly by the caller."""
         self._host._allow_close = True
+        # Qt sends no close event to a host that is closed already, but an
+        # unanswered trial may have been built in it since.
+        self._host._end_shown_ui()
         QMainWindow.close(self._host)
 
     def closeEvent(self, event: QCloseEvent) -> None:
@@ -643,7 +746,8 @@ class _BaseUIWindow(QMainWindow):
             event.ignore()
             return
 
-        self._stop_stimuli_playback()
+        self._end_trial()
+        self._end_shown_ui()
         if self._active_child_loop is not None and self._active_child_loop.isRunning():
             self._active_child_loop.quit()
         if self._wait_loop is not None and self._wait_loop.isRunning():

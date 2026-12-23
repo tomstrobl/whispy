@@ -336,17 +336,11 @@ class DragAndDropMUSHRA(_BaseUIWindow):
             return True
         return False
 
-    def unblock(self) -> None:  # type: ignore[override]
-        """Stop playback and key handling for this screen, then release the loop."""
-        self._stop_stimuli_playback()
+    def _end_trial(self) -> None:
+        """Stop playback, key handling and a delayed start of the reference."""
+        super()._end_trial()
         self._remove_key_handling()
-        super().unblock()
-
-    def closeEvent(self, event: Any) -> None:  # type: ignore[override]
-        """Ensure the key filter is removed when the window actually closes."""
-        if self._allow_close:
-            self._remove_key_handling()
-        super().closeEvent(event)
+        self.drag_area.view._autoplay_timer.stop()
 
     def _get_stimulus_name(self, tile_name):
         if tile_name == "R":

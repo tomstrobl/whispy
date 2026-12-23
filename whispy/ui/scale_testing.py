@@ -961,17 +961,10 @@ class ScaleTest(_BaseUIWindow):
 
         return False
 
-    def unblock(self) -> None:  # type: ignore[override]
-        """Stop playback and key handling for this trial, then release the loop."""
-        self._stop_stimuli_playback()
+    def _end_trial(self) -> None:
+        """Stop playback and key handling."""
+        super()._end_trial()
         self._remove_key_handling()
-        super().unblock()
-
-    def closeEvent(self, event: Any) -> None:  # type: ignore[override]
-        """Ensure the key filter is removed when the window actually closes."""
-        if self._allow_close:
-            self._remove_key_handling()
-        super().closeEvent(event)
 
     def _apply_scale_button_styles(self, qid: str) -> None:
         """Apply default/selected color styles to one question's buttons."""

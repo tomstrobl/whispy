@@ -19,7 +19,8 @@ class ExperimentHost(_BaseUIWindow):
     ``ScaleTest``). Each UI then swaps its content into this window instead
     of opening (and closing) an OS window of its own, so the participant
     never sees the desktop between two screens. Call ``close()`` once after
-    the last screen.
+    the last screen. It also ends a trial that is still shown in the window.
+    An interrupt of the notebook while a screen waits closes the window too.
 
     Parameters
     ----------
