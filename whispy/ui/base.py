@@ -342,6 +342,8 @@ class _BaseUIWindow(QMainWindow):
 
         super().__init__()
         self._host: QMainWindow = self if parent is None else parent._host
+        # failed plays, counted on the host: see `_report_failed_play()`
+        self._failed_plays: dict[tuple, int] = {}
         self._active_child_loop: Optional[QEventLoop] = None
         self._wait_loop: Optional[QEventLoop] = None
         # set by unblock(): Submit or Continue ended the wait, see `released`
@@ -631,6 +633,45 @@ class _BaseUIWindow(QMainWindow):
             handler.stop()
         except Exception:
             pass
+
+    def _play_stimulus(self, stim_id: Any) -> None:
+        """Play a stimulus for a test UI; a failure never propagates.
+
+        An error here would raise inside a Qt slot with a participant seated.
+        The participant sees nothing and can finish the screen, but the
+        experimenter gets a message in the notebook, also without ``debug``.
+        """
+        try:
+            self.stimuli_handler.play(stim_id)
+        except Exception as exc:
+            try:
+                self._report_failed_play(stim_id, exc)
+            except Exception:  # e.g. no usable stderr
+                pass
+
+    def _report_failed_play(self, stim_id: Any, exc: Exception) -> None:
+        """Print which stimulus could not be played, on which screen and why.
+
+        The same failure again in the same window (a whole run) is only
+        counted, and printed at the 10th, 100th, ... time, so that a device
+        that plays nothing does not flood the notebook.
+        """
+        reason = f"{type(exc).__name__}: {exc}"
+        counts = self._host._failed_plays
+        key = (id(self.stimuli_handler), repr(stim_id), reason)
+        counts[key] = count = counts.get(key, 0) + 1
+        if str(count).strip("0") != "1":  # not 1, 10, 100, ...
+            return
+
+        trial = getattr(self, "screen", None)  # the trial dict of a test UI
+        progress = trial.get("progress") if isinstance(trial, dict) else None
+        where = ""
+        if isinstance(progress, dict) and "current" in progress:
+            where = f" on screen {progress['current']}"
+        times = "" if count == 1 else f" ({count} times now)"
+        print(f"WARNING: stimulus {stim_id!r} could not be played{where}"
+              f"{times}, the participant heard nothing. {reason}",
+              file=sys.stderr, flush=True)
 
     def close(self) -> None:  # type: ignore[override]
         """Close the host OS window. Must be called explicitly by the caller."""

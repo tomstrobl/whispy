@@ -23,7 +23,7 @@ from PyQt6.QtWidgets import (
 
 import pandas as pd
 
-from whispy.interfaces import StimuliHandler, SoundDevice
+from whispy.interfaces import StimuliHandler
 from whispy.utils import load_design, read_config
 from whispy.utils._markdown import format_markdown
 from whispy.utils._question_ids import check_unique_question_ids
@@ -832,28 +832,6 @@ class ScaleTest(_BaseUIWindow):
         if self._debug:
             print(f"Playing: {self._stimulus!r}")
         self._play_stimulus(self._stimulus)
-
-    def _play_stimulus(self, stim_id: Any) -> None:
-        """Play a stimulus, retrying with a string key for ``SoundDevice``.
-
-        Playback errors never propagate, so a misconfigured stimulus can never
-        block the participant from finishing the trial.
-        """
-        try:
-            self.stimuli_handler.play(stim_id)
-            return
-        except Exception as exc:
-            # SoundDevice keys come from YAML and may be strings; retry as str.
-            if not isinstance(self.stimuli_handler, SoundDevice):
-                if self._debug:
-                    print(f"playback failed for {stim_id!r}: {exc}")
-                return
-
-        try:
-            self.stimuli_handler.play(str(stim_id))
-        except Exception as exc:
-            if self._debug:
-                print(f"playback failed for {stim_id!r} (fallback tried): {exc}")
 
     def _on_scale_button_clicked(self, spec: _QuestionSpec, value: int, *_args: Any) -> None:
         """Record a Likert-style answer and highlight the chosen button."""

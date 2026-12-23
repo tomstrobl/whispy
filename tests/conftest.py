@@ -12,6 +12,7 @@ from pathlib import Path
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 import pytest
+import sounddevice
 from PyQt6.QtWidgets import QApplication
 
 from whispy import abx_screens, staircase_screen
@@ -62,6 +63,47 @@ def drag_tile(view, name, x=None):
 def stub_handler_cls():
     """The StubHandler class (tests instantiate it with their stimulus ids)."""
     return StubHandler
+
+
+class FakeOutputDevice:
+    """What ``sounddevice`` says about the output device in the tests.
+
+    By default it accepts everything. ``channels`` limits the channels,
+    ``refused_rates`` holds sampling rates it does not play, ``missing=True``
+    means that the computer has no output device. ``asked`` records every
+    ``(channels, samplerate, dtype)`` it was asked about.
+    """
+
+    def __init__(self):
+        self.channels = 1024
+        self.refused_rates = ()
+        self.missing = False
+        self.asked = []
+
+    def query_devices(self, device=None, kind=None):
+        assert kind == "output"
+        if self.missing:
+            raise sounddevice.PortAudioError("Error querying device -1")
+        return {"name": "Fake speakers", "max_output_channels": self.channels}
+
+    def check_output_settings(self, device=None, channels=None, dtype=None,
+                              extra_settings=None, samplerate=None):
+        self.asked.append((channels, samplerate, dtype))
+        if channels > self.channels:
+            raise sounddevice.PortAudioError(
+                "Invalid number of channels", -9998)
+        if samplerate in self.refused_rates:
+            raise sounddevice.PortAudioError("Invalid sample rate", -9997)
+
+
+@pytest.fixture(autouse=True)
+def output_device(monkeypatch):
+    """Replace the computer's output device, so no test needs a real one."""
+    device = FakeOutputDevice()
+    monkeypatch.setattr(sounddevice, "query_devices", device.query_devices)
+    monkeypatch.setattr(sounddevice, "check_output_settings",
+                        device.check_output_settings)
+    return device
 
 
 @pytest.fixture

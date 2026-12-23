@@ -535,3 +535,17 @@ def test_nafc_window_accepts_a_built_screen(pump, configs, stub_handler_cls):
     pump()
     assert len(nafc._choice_buttons) == cfg["test"]["n_choices"]
     nafc.close()
+
+
+def test_mixed_ids_find_their_own_questions_when_shuffled():
+    cfg = {"experiment": [{"block": [
+               {"block_name": "B"},
+               {"section": {"section_name": "S", "test": [2, 3, "anchor"]}}]}],
+           "trial": {"task": "Rate."},
+           "questions": [{"id": "common"}],
+           "per_stimulus_questions": {
+               2: [{"id": "q2"}], 3: [{"id": "q3"}],
+               "anchor": [{"id": "q_anchor"}]}}
+    screens = whispy.scale_test_screens(cfg, random_seed=1)
+    assert {screen["stimulus"]: screen["questions"][0]["id"]
+            for screen in screens} == {2: "q2", 3: "q3", "anchor": "q_anchor"}

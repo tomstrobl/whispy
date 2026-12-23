@@ -7,7 +7,7 @@ from .base import (
     style_qpushbutton,
 )
 from .info_window import InfoWindow
-from whispy.interfaces import SoundDevice, StimuliHandler
+from whispy.interfaces import StimuliHandler
 from whispy.utils import load_design, read_config
 from whispy.utils._markdown import format_markdown
 
@@ -264,28 +264,6 @@ class DragAndDropMUSHRA(_BaseUIWindow):
                 print(f"stop failed for {stimulus_name!r}: {exc}")
         if self._debug:
             print(f"deactivated: {tile_name}, stopped: {stimulus_name}")
-
-    def _play_stimulus(self, stim_id: Any) -> None:
-        """Play a stimulus, retrying with a string key for ``SoundDevice``.
-
-        Playback errors never propagate, so a misconfigured stimulus can never
-        raise inside the tile's Qt slot or block the participant.
-        """
-        try:
-            self.stimuli_handler.play(stim_id)
-            return
-        except Exception as exc:
-            # SoundDevice keys come from YAML and may be strings; retry as str.
-            if not isinstance(self.stimuli_handler, SoundDevice):
-                if self._debug:
-                    print(f"playback failed for {stim_id!r}: {exc}")
-                return
-
-        try:
-            self.stimuli_handler.play(str(stim_id))
-        except Exception as exc:
-            if self._debug:
-                print(f"playback failed for {stim_id!r} (fallback tried): {exc}")
 
     def _on_stop_clicked(self) -> None:
         if self._debug:

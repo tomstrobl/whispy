@@ -268,13 +268,14 @@ Replace the demo entries, do not add to them: every file listed there must be in
 
 The ids (`ref`, `proc`, …) are what gets written into the results file, so
 choose descriptive names that start with a letter.
-Do not mix numbers and names as ids in one section: the number ids can then stay silent.
+Numbers work too, also mixed with names in one section.
 
 **Rules your files must follow** (whispy checks them when loading and stops
 with a clear error that lists every violation):
 
 - **WAV format.** Mono and stereo are both fine, but a file must not have more
   channels than your sound device can play.
+  The pre-flight check below asks the current output device about the channels and the sampling rate of your files.
 - **Not empty** - every file must hold at least one sample.
 - **Complete files** - a file cut off during a copy (it holds fewer samples
   than its header declares) is refused; copy it again.
@@ -294,11 +295,12 @@ The setup cell of every test notebook runs a **pre-flight check**,
 `whispy.utils.check_stimuli(config_path, stimuli_dir, strict=True)`.
 It lists every file with its sampling rate, duration and peak level, flags problems, and
 stops the notebook before anything is played if the stimulus set is not ready.
+It also shows the name of the output device, and stops if there is no output device or if the device cannot play one of the files.
 Run the setup cell after any change to your stimuli, *before* seating a
 participant.
 
 **Using external audio software instead:** with `output: osc` whispy plays nothing itself, but sends one OSC message per stimulus to the `ip` and `port` under `OSCHandler:`.
-There are then no files to check; the pre-flight check tests that every id
+There are then no files and no output device to check; the pre-flight check tests that every id
 used in the trial plan has an entry with an `address` under
 `OSCHandler.stimuli:`, that every `address` (and `stop_address`) starts with
 `/`, and that `args` and `stop_args` are a list such as `[1, left]` or one
@@ -369,11 +371,13 @@ running `host.close()` in a new cell.
 **Checklist per participant:**
 
 - [ ] Restart the notebook kernel (fresh start, no leftover variables).
-- [ ] Check audio output device and a comfortable, fixed playback level, and
-      listen to the sounds: whispy shows no error if the device cannot play.
+- [ ] Check audio output device (the setup cell prints its name) and a
+      comfortable, fixed playback level, and listen to the sounds.
 - [ ] Run the notebook top to bottom (or "Run All"); hand over the keyboard/mouse.
 - [ ] After the thank-you screen, confirm the CSV files appeared in
       `examples/results/` with the participant's ID in the filename.
+- [ ] Look for `WARNING: stimulus ... could not be played` below the test cell:
+      the participant did not hear these sounds (section 12).
 
 The test windows can't be closed by the participant until the current screen
 is completed, so a stray click on ✕ won't lose data.
@@ -512,8 +516,18 @@ above the error by the pre-flight check lists every file and every problem.
 whispy plays through your system's *default* output device via the
 `sounddevice` package. Set the right device as default in your operating
 system's sound settings before starting, then restart the kernel.
-whispy shows **no error** if the device cannot play a sound (for example, because it is unplugged or the file has too many channels): the test goes on in silence and the answers are saved.
-Always listen to the sounds on the real setup before a session.
+The setup cell prints the name of the device, and stops with an error if there is no output device or if it cannot play the channels or the sampling rate of your files.
+
+If a sound fails later, during the test, the participant sees **no error**: the test goes on in silence and the answers are saved.
+You see a line like this one below the test cell:
+
+```text
+WARNING: stimulus 'ref' could not be played on screen 3, the participant heard nothing. PortAudioError: Invalid number of channels
+```
+
+It comes at the first failure of each sound and then only at the 10th, 100th, ... one, so more screens than the named one can be affected.
+The results file does not mark these answers: write the screens down or repeat the session.
+whispy cannot notice everything, for example a volume of zero or a headphone that is not plugged in, so always listen to the sounds on the real setup before a session.
 
 **`ModuleNotFoundError: No module named 'whispy'` (or `PyQt6`, `pyfar`, …).**
 The notebook is running in the wrong Python environment. In VS Code, click

@@ -11,6 +11,11 @@ experiment uses is defined):
 - :func:`_check_osc_block` does the same for an ``OSCHandler:`` block (every
   entry has a valid ``address``, ``args`` and ``stop_args`` are lists);
   ``whispy.interfaces.OSCHandler`` builds its messages from its result.
+- :func:`_find_stimulus_id` finds an id among the defined ones. ``play`` of
+  both handlers and the pre-flight check use it, so an id that the check
+  calls defined is one that plays.
+- :func:`_check_output_device` asks the current output device whether it can
+  play the loaded files.
 - :func:`check_stimuli` is the pre-flight check the notebooks run before a
   participant is seated. It prints a report and says whether the set is ready.
 """
@@ -382,13 +387,85 @@ def _check_osc_block(osc: Any) -> _OSCBlock:
     return block
 
 
-def _is_defined(stimulus_id: Any, defined: Iterable[Any]) -> bool:
-    """Whether a used id resolves to a defined stimulus.
+def _find_stimulus_id(stimulus_id: Any, defined: Iterable[Any]) -> Any:
+    """Return the defined id that a used id stands for.
 
-    Mirrors the UIs' lookup: the id itself, then its string form.
+    The one lookup rule for every backend: the id itself, then its text form,
+    since a config can hold ``"1"`` in one block and ``1`` in another.
+
+    Raises
+    ------
+    KeyError
+        If neither is defined.
     """
     defined = list(defined)
-    return stimulus_id in defined or str(stimulus_id) in defined
+    for candidate in (stimulus_id, str(stimulus_id)):
+        if candidate in defined:
+            return candidate
+    raise KeyError(f"no stimulus with the id {stimulus_id!r} is defined")
+
+
+def _is_defined(stimulus_id: Any, defined: Iterable[Any]) -> bool:
+    """Whether a used id resolves to a defined stimulus."""
+    try:
+        _find_stimulus_id(stimulus_id, defined)
+    except KeyError:
+        return False
+    return True
+
+
+def _check_output_device(entries: Iterable[_AudioStimulus]) -> List[str]:
+    """Ask the current output device whether it can play the loaded files.
+
+    Prints the name of the device. Nothing is played: PortAudio is only asked
+    about each combination of channels and sampling rate, in the sample
+    format that ``sounddevice.play`` uses.
+
+    Returns
+    -------
+    list of str
+        One line per combination the device refuses, or one line if there is
+        no output device. Empty if everything can be played, and also if the
+        question itself fails for another reason: that is printed, but it is
+        no reason to stop an experiment.
+    """
+    formats: Dict[Tuple[int, float], List[Any]] = {}
+    for entry in entries:
+        if entry.signal is not None:
+            key = (entry.signal.time.shape[0], entry.sampling_rate)
+            formats.setdefault(key, []).append(entry.stimulus_id)
+    if not formats:
+        return []
+
+    hint = ("choose another output device in the system settings and restart "
+            "the kernel")
+    problems: List[str] = []
+    try:
+        import sounddevice as sd
+
+        try:
+            device = sd.query_devices(kind="output")
+        except (sd.PortAudioError, ValueError) as error:
+            return [f"there is no output device to play the stimuli "
+                    f"({error}): {hint}"]
+        name, most = device["name"], device["max_output_channels"]
+        print(f"\n  Output device: {name} ({most} channels)")
+
+        for (channels, rate), ids in formats.items():
+            try:
+                sd.check_output_settings(
+                    channels=channels, samplerate=rate, dtype="float32")
+            except sd.PortAudioError as error:
+                problems.append(
+                    f"id {', '.join(map(repr, ids))}: the output device "
+                    f"{name!r} ({most} channels) cannot play {channels} "
+                    f"channel(s) at {rate:g} Hz ({error}): {hint}, or "
+                    "convert the files")
+    except Exception as error:
+        print(f"\n  The output device could not be checked "
+              f"({type(error).__name__}: {error}). Listen to the stimuli "
+              "before the experiment.")
+    return problems
 
 
 def check_stimuli(
@@ -406,10 +483,12 @@ def check_stimuli(
       exists in ``stimuli_dir``, can be read, holds samples, is not cut off
       before the end its header declares, does not clip
       (``max(abs(sample)) < 1``), and all files share one sampling rate.
+      The current output device must exist and accept the channels and the
+      sampling rate of every file.
     - ``output: osc``: every entry under ``OSCHandler.stimuli`` has an
       ``address`` that starts with ``/``, and ``args`` and ``stop_args`` are
       values OSC can send (the rules ``OSCHandler`` loads with). There are
-      no files to check.
+      no files to check, and no output device is asked.
 
     In both cases every stimulus id the experiment uses must be defined for
     the selected backend. The used ids are read from the config's
@@ -488,6 +567,7 @@ def check_stimuli(
                     print(f"{label}{entry.sampling_rate:g} Hz  "
                           f"{duration:.3f} s  peak={entry.peak:.3f}  "
                           f"{entry.file}{flag}")
+            problems.extend(_check_output_device(entries))
 
     elif output == "osc":
         block_name = "OSCHandler.stimuli:"

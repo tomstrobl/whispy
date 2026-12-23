@@ -138,6 +138,12 @@ MUSHRA and ScaleTest accumulate: pass the running DataFrame back in.
 - `StimuliHandler` has `play(stimulus)` and `stop(stimulus=None)`. New backends subclass it and get a branch in `build_stimuli_handler()`.
 - `SoundDevice(stimuli, base_dir, loop)` needs both arguments, loads every WAV at construction, and raises one `ValueError` listing every problem: a missing or unreadable file, a file cut off before the end its WAV header declares, a clipping file (`max(abs) >= 1`), mixed sampling rates. `stimuli_handler` is a required argument of `NAFC`, `ABX`, `ScaleTest` and `DragAndDropMUSHRA`; `None` raises a `TypeError` from `require_stimuli_handler()` in `ui/base.py`, before a window is built, that names the UI and `build_stimuli_handler(config, stimuli_dir)`.
 - `whispy.utils.check_stimuli(config, stimuli_dir, required_ids=None, strict=False)` is the pre-flight check in every test notebook's setup cell (called with `strict=True`, before the handler is built). It prints a report and returns a bool, or raises `ValueError` when `strict`. It follows `output:`, and it reads the ids an experiment uses from `pairs:`, a list-shaped `experiment:` and `trial.standard`/`trial.levels`, and it reports an empty (`None`) id in any of them except a section's `reference`, since `abx_screens` and `staircase_screen` refuse one too. The file rules live once, in `whispy/utils/stimuli_checks.py` (`_load_audio_stimuli`), and `SoundDevice` loads through it: change a rule there, never in a notebook.
+- `check_stimuli` also asks the current output device (`_check_output_device`, only with `output: sounddevice`) whether it can play the channels and sampling rate of every file; it prints the device's name.
+  A refusal and no output device are problems; a check that cannot run for another reason prints a note and passes.
+  `SoundDevice` itself does not ask, so a handler can be built on a computer without a device.
+- A used id is looked up as it is, then as text (`1` finds `"1"`), by `_find_stimulus_id` in `whispy/utils/stimuli_checks.py`: `play()` of both handlers and `check_stimuli` use it, so what the check calls defined is what plays. The UIs do not retry.
+- A failing `play()` never reaches the participant, but `_BaseUIWindow._play_stimulus()` (`ui/base.py`, the one way a test UI plays) prints it to stderr, also without `debug`: stimulus id, screen number and reason.
+  Failures are counted per sound and reason on the host window, so once per run, and only the 1st, 10th, 100th, ... is printed.
 - `OSCHandler` only sends. `stop()` sends `stop_address` if one is configured and otherwise does nothing.
 - The `OSCHandler:` rules (every `address` and `stop_address` starts with `/`; `args` and `stop_args` are a list, or one value that becomes a one-item list, never split into characters) live once, in `_check_osc_block` in `whispy/utils/stimuli_checks.py`.
   `OSCHandler.__init__` sends from its result and `check_stimuli` reports its problems: change a rule there.
@@ -159,7 +165,7 @@ MUSHRA and ScaleTest accumulate: pass the running DataFrame back in.
 
 ## Tests
 
-- `tests/conftest.py` sets `QT_QPA_PLATFORM=offscreen` before Qt is imported and provides `StubHandler` (records `play` and `stop`), `pump()` (processes pending Qt events), `configs`, and minimal `abx_screen` and `nafc_screen` dicts.
+- `tests/conftest.py` sets `QT_QPA_PLATFORM=offscreen` before Qt is imported and provides `StubHandler` (records `play` and `stop`), `pump()` (processes pending Qt events), `configs`, an automatic `output_device` fixture (a fake device for `sounddevice.query_devices` and `check_output_settings`, so no test asks a real one), and minimal `abx_screen` and `nafc_screen` dicts.
 - UI tests construct with `blocking=False`, drive the private handlers (`_on_play_clicked`, `_on_submit_clicked`, ...), call `pump()`, then assert. They use the real files in `configs/`, so a config change can break a test.
 - Run-loop tests (`tests/test_runners.py`) replace `_BaseUIWindow.wait_until_closed` with a simulated participant that answers each blocking window through the private handlers, so the real loops run headless from start to end.
 - Key tests (`tests/test_keyboard.py`) send `QKeyEvent`s with `QApplication.sendEvent`, so the real application-level filters run. The newest live trial owns the keys: a second window built only for comparison must call `_remove_key_handling()` first.
@@ -182,7 +188,7 @@ MUSHRA and ScaleTest accumulate: pass the running DataFrame back in.
 
 ## Things that surprise
 
-- With `randomize_conditions` and more than one condition, a scheduler screen's `test` is a NumPy array of NumPy scalars; otherwise it is the plain list from the YAML. `mushra_screens` and `scale_test_screens` turn it into a list of plain Python values, and the UIs retry `play(str(id))` on a failed lookup.
+- The scheduler shuffles positions (`rng.permutation(n)`), not the ids: a NumPy array of `[2, anchor]` would turn the `2` into text. A scheduler screen's `test` is always a plain list with the ids of the YAML, and the order for a given seed is the same as when the ids were shuffled directly.
 - `Staircase` levels run hardest to easiest; a step "down" lowers the index and is harder. The constructor rejects a negative `start_index`; `Staircase.from_config` counts a negative one from the end, so `-1` is the easiest level.
 - `rt` is seconds from screen shown to submit, except N-AFC with `autoplay`, where it starts when the run-through ends: when it has finished, or at the click or key that interrupts it.
 - `run_staircase` saves the `rt` of the N-AFC window: a staircase's `run_trial` returns a bool or `(correct, rt)`, and `run` hands `rt` to `update(correct, rt=None)`.

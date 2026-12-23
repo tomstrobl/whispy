@@ -7,6 +7,7 @@ recording ``sys.excepthook`` so such an exception is counted, not fatal.
 """
 import sys
 
+import numpy as np
 import pytest
 
 import whispy
@@ -14,7 +15,7 @@ from whispy.interfaces import SoundDevice, StimuliHandler
 from whispy.ui import DragAndDropMUSHRA
 from whispy.utils import read_config
 
-from conftest import drag_tile
+from conftest import REPO, drag_tile
 
 
 class _RecordingHandler(StimuliHandler):
@@ -36,23 +37,6 @@ class _RecordingHandler(StimuliHandler):
         self.stops.append(stimulus)
         if self._fail:
             raise RuntimeError("stop failed (simulated)")
-
-
-class _StringKeySoundDevice(SoundDevice):
-    """A ``SoundDevice`` whose stimuli have string keys, with no audio."""
-
-    def __init__(self, ids):
-        self.stimuli = {str(i): {} for i in ids}
-        self.loop = True
-        self.plays = []
-
-    def play(self, stimulus):
-        if stimulus not in self.stimuli:
-            raise KeyError(stimulus)
-        self.plays.append(stimulus)
-
-    def stop(self, stimulus=None):
-        pass
 
 
 @pytest.fixture
@@ -126,19 +110,27 @@ def test_working_handler_gets_the_stimulus_id(mushra_screen, pump, hook_calls):
         mushra.close()
 
 
-def test_sound_device_play_retries_with_a_string_key(mushra_screen, pump,
-                                                      hook_calls):
+def test_sound_device_finds_a_string_key(mushra_screen, pump, hook_calls,
+                                         monkeypatch):
     cfg, screen = mushra_screen
     assert not isinstance(screen["test"][0], str)  # demo ids are numbers
-    handler = _StringKeySoundDevice([screen["reference"]] + list(screen["test"]))
+    cfg["SoundDevice"] = {
+        str(key): entry for key, entry in cfg["SoundDevice"].items()}
+    played = []
+    monkeypatch.setattr("sounddevice.play",
+                        lambda data, **kwargs: played.append(data))
+    monkeypatch.setattr("sounddevice.stop", lambda *args, **kwargs: None)
+    handler = SoundDevice(cfg, REPO / "examples" / "demo_stimuli" / "mushra")
     mushra = _build(cfg, screen, handler, pump)
     try:
         view = mushra.drag_area.view
-        handler.plays.clear()
+        played.clear()
         view._set_active_tile("1", allow_reference_fallback=False)
         pump()
 
-        assert handler.plays == [str(screen["test"][0])]
+        entry = handler.stimuli[str(screen["test"][0])]
+        assert len(played) == 1
+        assert np.array_equal(played[0], entry["signal"].time.T)
         assert hook_calls == []
     finally:
         mushra.close()
