@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 926 408" width="926" height="408" role="img" aria-label="The states of a full experiment notebook, in three parts. Part 1, before the first window opens: read the config (YAML), check the sound files and the questions, load the sound (sound card or OSC), build the trials in random order. An error stops the notebook. Part 2, the visible windows, as an example: welcome, then Continue; questionnaire, then Submit; the listening test, until the last trial; thank-you, then Continue, and the last window closes. The listening test saves to the results file after every trial. Part 3, back in the notebook: the results file gives a summary and plots in the notebook. Part 3 could be skipped if you send the notebook file directly to participants.">
+<rect x="2" y="2" width="245" height="16" fill="#1b2233"/>
+<text x="124.5" y="14" font-size="11" fill="#9da7b3" text-anchor="middle" font-weight="700" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif" letter-spacing="0.08em">1  BEFORE THE FIRST WINDOW OPENS</text>
+<rect x="2" y="24" width="922" height="84" fill="#1b2233"/>
+<rect x="2" y="134" width="213" height="16" fill="#1b2233"/>
+<text x="108.5" y="146" font-size="11" fill="#9da7b3" text-anchor="middle" font-weight="700" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif" letter-spacing="0.08em">2  VISIBLE WINDOWS (EXAMPLE)</text>
+<rect x="2" y="156" width="922" height="84" fill="#1b2233"/>
+<rect x="2" y="264" width="178" height="16" fill="#1b2233"/>
+<text x="91.0" y="276" font-size="11" fill="#9da7b3" text-anchor="middle" font-weight="700" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif" letter-spacing="0.08em">3  BACK IN THE NOTEBOOK</text>
+<rect x="2" y="286" width="922" height="84" fill="#1b2233"/>
+<circle cx="24" cy="66" r="5.5" fill="#e6edf3"/>
+<path d="M31 66L40.0 66.0" stroke="#768390" stroke-width="1.6" fill="none" stroke-linecap="round"/>
+<path d="M45.0 66.0L36.8 69.7L36.8 62.3z" fill="#768390"/>
+<rect x="46" y="36" width="158" height="60" fill="#e3b341" fill-opacity="0.5" stroke="#e3b341" stroke-opacity="0.5" stroke-width="1.4"/>
+<text x="125.0" y="63.0" font-size="15" fill="#e6edf3" text-anchor="middle" font-weight="600" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif">Read config</text>
+<text x="125.0" y="82.0" font-size="12" fill="#e6edf3" fill-opacity="0.75" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif">YAML</text>
+<rect x="247" y="36" width="158" height="60" fill="#e3b341" fill-opacity="0.5" stroke="#e3b341" stroke-opacity="0.5" stroke-width="1.4"/>
+<text x="326.0" y="63.0" font-size="15" fill="#e6edf3" text-anchor="middle" font-weight="600" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif">Check</text>
+<text x="326.0" y="82.0" font-size="12" fill="#e6edf3" fill-opacity="0.75" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif">sound files, questions</text>
+<path d="M206 66L241.0 66.0" stroke="#768390" stroke-width="1.6" fill="none" stroke-linecap="round"/>
+<path d="M246.0 66.0L237.8 69.7L237.8 62.3z" fill="#768390"/>
+<rect x="447" y="36" width="158" height="60" fill="#e3b341" fill-opacity="0.5" stroke="#e3b341" stroke-opacity="0.5" stroke-width="1.4"/>
+<text x="526.0" y="63.0" font-size="15" fill="#e6edf3" text-anchor="middle" font-weight="600" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif">Load sound</text>
+<text x="526.0" y="82.0" font-size="12" fill="#e6edf3" fill-opacity="0.75" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif">sound card or OSC</text>
+<path d="M407 66L441.0 66.0" stroke="#768390" stroke-width="1.6" fill="none" stroke-linecap="round"/>
+<path d="M446.0 66.0L437.8 69.7L437.8 62.3z" fill="#768390"/>
+<rect x="648" y="36" width="158" height="60" fill="#e3b341" fill-opacity="0.5" stroke="#e3b341" stroke-opacity="0.5" stroke-width="1.4"/>
+<text x="727.0" y="63.0" font-size="15" fill="#e6edf3" text-anchor="middle" font-weight="600" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif">Build trials</text>
+<text x="727.0" y="82.0" font-size="12" fill="#e6edf3" fill-opacity="0.75" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif">random order</text>
+<path d="M607 66L642.0 66.0" stroke="#768390" stroke-width="1.6" fill="none" stroke-linecap="round"/>
+<path d="M647.0 66.0L638.8 69.7L638.8 62.3z" fill="#768390"/>
+<path d="M808 66L853.0 66.0" stroke="#f0886a" stroke-width="1.6" fill="none" stroke-linecap="round"/>
+<path d="M858.0 66.0L849.8 69.7L849.8 62.3z" fill="#f0886a"/>
+<text x="833" y="59" font-size="11.5" fill="#9da7b3" text-anchor="middle" font-weight="500" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif">error</text>
+<circle cx="868" cy="66" r="8.5" fill="#f0886a" fill-opacity="0.12" stroke="#f0886a" stroke-width="1.6"/>
+<path d="M864.5 62.5l7 7M871.5 62.5l-7 7" stroke="#f0886a" stroke-width="1.6" stroke-linecap="round"/>
+<text x="868" y="90" font-size="11.5" fill="#9da7b3" text-anchor="middle" font-weight="500" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif">notebook stops</text>
+<circle cx="20" cy="198" r="5.5" fill="#e6edf3"/>
+<path d="M27 198L51.0 198.0" stroke="#768390" stroke-width="1.6" fill="none" stroke-linecap="round"/>
+<path d="M56.0 198.0L47.8 201.7L47.8 194.3z" fill="#768390"/>
+<rect x="57" y="168" width="136" height="60" fill="#8ea4e6" fill-opacity="0.5" stroke="#8ea4e6" stroke-opacity="0.5" stroke-width="1.4"/>
+<text x="125.0" y="203.0" font-size="15" fill="#e6edf3" text-anchor="middle" font-weight="600" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif">Welcome</text>
+<rect x="258" y="168" width="136" height="60" fill="#bc8cff" fill-opacity="0.5" stroke="#bc8cff" stroke-opacity="0.5" stroke-width="1.4"/>
+<text x="326.0" y="203.0" font-size="15" fill="#e6edf3" text-anchor="middle" font-weight="600" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif">Questionnaire</text>
+<path d="M195 198L252.0 198.0" stroke="#768390" stroke-width="1.6" fill="none" stroke-linecap="round"/>
+<path d="M257.0 198.0L248.8 201.7L248.8 194.3z" fill="#768390"/>
+<text x="226.0" y="191" font-size="11.5" fill="#9da7b3" text-anchor="middle" font-weight="500" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif">Continue</text>
+<rect x="458" y="168" width="136" height="60" fill="#56d364" fill-opacity="0.5" stroke="#56d364" stroke-opacity="0.5" stroke-width="1.4"/>
+<text x="526.0" y="203.0" font-size="15" fill="#e6edf3" text-anchor="middle" font-weight="600" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif">Listening test</text>
+<path d="M396 198L452.0 198.0" stroke="#768390" stroke-width="1.6" fill="none" stroke-linecap="round"/>
+<path d="M457.0 198.0L448.8 201.7L448.8 194.3z" fill="#768390"/>
+<text x="426.5" y="191" font-size="11.5" fill="#9da7b3" text-anchor="middle" font-weight="500" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif">Submit</text>
+<rect x="659" y="168" width="136" height="60" fill="#8ea4e6" fill-opacity="0.5" stroke="#8ea4e6" stroke-opacity="0.5" stroke-width="1.4"/>
+<text x="727.0" y="203.0" font-size="15" fill="#e6edf3" text-anchor="middle" font-weight="600" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif">Thank you</text>
+<path d="M596 198L653.0 198.0" stroke="#768390" stroke-width="1.6" fill="none" stroke-linecap="round"/>
+<path d="M658.0 198.0L649.8 201.7L649.8 194.3z" fill="#768390"/>
+<text x="627.0" y="191" font-size="11.5" fill="#9da7b3" text-anchor="middle" font-weight="500" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif">last trial</text>
+<path d="M797 198L853.0 198.0" stroke="#768390" stroke-width="1.6" fill="none" stroke-linecap="round"/>
+<path d="M858.0 198.0L849.8 201.7L849.8 194.3z" fill="#768390"/>
+<text x="827.5" y="191" font-size="11.5" fill="#9da7b3" text-anchor="middle" font-weight="500" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif">Continue</text>
+<circle cx="868" cy="198" r="8.5" fill="none" stroke="#e6edf3" stroke-width="1.6"/>
+<circle cx="868" cy="198" r="4.5" fill="#e6edf3"/>
+<text x="868" y="222" font-size="11.5" fill="#9da7b3" text-anchor="middle" font-weight="500" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif">last window closes</text>
+<path d="M526 230L526.0 253.0" stroke="#768390" stroke-width="1.6" fill="none" stroke-linecap="round"/>
+<text x="526" y="267" font-size="11.5" fill="#9da7b3" text-anchor="middle" font-weight="500" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif">saved after every trial</text>
+<path d="M526 273L526.0 292.0" stroke="#768390" stroke-width="1.6" fill="none" stroke-linecap="round"/>
+<path d="M526.0 297.0L522.3 288.8L529.7 288.8z" fill="#768390"/>
+<rect x="458" y="298" width="136" height="60" fill="#56d364" fill-opacity="0.5" stroke="#56d364" stroke-opacity="0.5" stroke-width="1.4"/>
+<text x="526.0" y="333.0" font-size="15" fill="#e6edf3" text-anchor="middle" font-weight="600" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif">Results file</text>
+<path d="M596 328L641.0 328.0" stroke="#768390" stroke-width="1.6" fill="none" stroke-linecap="round"/>
+<path d="M646.0 328.0L637.8 331.7L637.8 324.3z" fill="#768390"/>
+<rect x="647" y="298" width="160" height="60" fill="#39c5cf" fill-opacity="0.5" stroke="#39c5cf" stroke-opacity="0.5" stroke-width="1.4"/>
+<text x="727.0" y="325.0" font-size="15" fill="#e6edf3" text-anchor="middle" font-weight="600" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif">Summary and plots</text>
+<text x="727.0" y="344.0" font-size="12" fill="#e6edf3" fill-opacity="0.75" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif">in the notebook</text>
+<text x="727" y="387" font-size="11.5" fill="#9da7b3" text-anchor="middle" font-weight="500" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif">this could be skipped if you send</text>
+<text x="727" y="401" font-size="11.5" fill="#9da7b3" text-anchor="middle" font-weight="500" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif">the .ipynb directly to participants</text>
+</svg>

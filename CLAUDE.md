@@ -49,7 +49,7 @@ configs/                    one self-contained YAML per experiment, design.yml (
 examples/                   building_block_<test>.ipynb, full_experiment_<test>.ipynb,
                             demo_stimuli/<test>/ (WAVs and their generator script), results/ (git-ignored)
 tests/                      headless pytest suite
-docs/                       USER_MANUAL.md, architecture.mmd, images/
+docs/                       USER_MANUAL.md, images/ (the README's pictures and the three scripts that make them)
 ```
 
 ## How an experiment runs
@@ -192,7 +192,10 @@ MUSHRA and ScaleTest accumulate: pass the running DataFrame back in.
 - Private helpers and widgets are `_named`; public entry points are exported from `whispy/__init__.py`, `whispy/ui/__init__.py`, `whispy/interfaces/__init__.py` and `whispy/utils/__init__.py`. Keep those lists complete.
 - NumPy-style docstrings on public classes and functions, `from __future__ import annotations`, type hints, font family `"Helvetica"`.
 - Extend what exists (a `StimuliHandler` subclass, a question widget type in `questionnaire.py`, a config key) before adding a new code path. A new test UI follows `NAFC`: `_resolve_config()`, `_build_ui()`, the key filter, `unblock()` and `closeEvent` overrides, `get_results()`.
-- When behaviour changes, update what describes it: the config comments, `docs/USER_MANUAL.md`, `README.md`, and the architecture diagram, which exists twice (`README.md` and `docs/architecture.mmd`) and must stay identical.
+- When behaviour changes, update what describes it: the config comments, `docs/USER_MANUAL.md`, `README.md`, and the README's pictures.
+  The pictures are generated, so change the script in `docs/images/` and run it again, never the picture: `diagrams.py` writes `architecture.svg` and `session.svg`, `screenshots.py` (run from `docs/images/`, in the `whispy` environment) builds the real windows offscreen and writes `screen-*.png`, `plots.py` writes `plot-*.png`.
+  Run `screenshots.py` again after a change to how a window looks.
+  The diagrams and the plots exist twice, light and `-dark`; the README picks one by GitHub's theme with `<picture>`, so a new one needs both.
 
 <!-- agent-workflow:start -->
 ## Agent workflow

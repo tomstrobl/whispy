@@ -1,243 +1,159 @@
-# whispy
+<h1 align="center">whispy</h1>
 
-A config-driven Python toolkit for running listening tests and/or perceptual
-experiments. 
-It provides PyQt6 UIs (drag-and-drop MUSHRA-like rating, N-AFC, ABX, rating
-scales, questionnaires, info screens) and stimulus playback via
-`sounddevice` / `pyfar` - or OSC messages to external audio software - all
-driven by YAML configuration.
-The tests run in Jupyter notebooks: either run a predefined full experiment
-or compile your own setup from the building blocks. 
+<p align="center">
+  <b>Listening tests from a YAML file</b><br>
+  MUSHRA · Staircase N-AFC · ABX · Rating scales · Questionnaires
+</p>
 
-Available predefined test setups:
+<p align="center">
+  <img alt="Python 3.11+" src="https://img.shields.io/badge/Python-3.11%2B-3776ab?logo=python&logoColor=white">
+  <img alt="macOS, Windows, Linux" src="https://img.shields.io/badge/macOS%20%C2%B7%20Windows%20%C2%B7%20Linux-333">
+  <img alt="MIT licence" src="https://img.shields.io/badge/licence-MIT-2ea44f">
+</p>
 
-- ### ABX
-    Simple comparison test to distinguish perceptual differences. A reference signal and a manipulated signal are randomly assigned to A and B; one of the two is copied to X, and the participant's task is to identify whether X is equal to A or to B.
-    
-- ### MUSHRA (drag and drop)
-    Multiple Stimuli with Hidden Reference and Anchor - test, a standardized methodology used to evaluate the perceived quality of intermediate-to-high quality audio systems, such as audio codecs, generative speech models, and spatial audio. Defined by the ITU-R BS.1534 recommendation, it allows listeners to compare multiple audio samples simultaneously against a known reference and rate them on a continuous scale from 0 to 100 (e.g., rate a difference) or -50 to 50 (e.g., lower or higher comparison).
+## The tests
 
-    In this case (drag-and-drop) the participant can drag and drop the test stimuli into a rating area which allows for a more natural interaction. The screen can only be continued once every stimulus has been heard and dragged onto the scale, so a stimulus that was only listened to is never saved as a rating.
+<table>
+  <tr>
+    <td align="center"><b>MUSHRA, drag and drop</b></td>
+    <td align="center"><b>Staircase N-AFC</b></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/images/screen-mushra.png" alt="The MUSHRA screen: tiles dragged onto a rating scale."></td>
+    <td width="50%"><img src="docs/images/screen-n-afc.png" alt="The N-AFC screen: three interval buttons, the second one is selected, and a Submit choice button."></td>
+  </tr>
+  <tr>
+    <td align="center"><b>ABX</b></td>
+    <td align="center"><b>Scale test</b></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/images/screen-abx.png" alt="The ABX screen: buttons to listen to A, B and X, and two answer buttons. A is selected."></td>
+    <td width="50%"><img src="docs/images/screen-scale-test.png" alt="The scale test screen: a Play button, a five-point button scale from smooth to rough and a slider from dark to bright."></td>
+  </tr>
+</table>
 
-- ### Staircase N-AFC
-    N-AFC (N-Alternative Forced Choice): In every trial, the participant is presented with N options (usually 2, 3, or 4). For example, in a 3-AFC test, the participant is given three stimuli (e.g., three different flavors, or three time intervals) and is "forced" to choose which one is different or more intense, even if they have to guess. This prevents participants from relying on arbitrary "yes/no" criteria.
+<table align="center">
+  <tr>
+    <th width="150" align="left">Test</th>
+    <th width="335" align="left">The question it answers</th>
+    <th width="335" align="left">What the participant does</th>
+  </tr>
+  <tr><td><b>MUSHRA</b></td><td>How do stimuli compare to a reference?</td><td>Drags each stimulus onto a rating scale.</td></tr>
+  <tr><td><b>Staircase&nbsp;N-AFC</b></td><td>Where is the threshold?</td><td>Picks the odd one out of N intervals.</td></tr>
+  <tr><td><b>ABX</b></td><td>Can a difference be heard at all?</td><td>Says if X is the same as A or as B.</td></tr>
+  <tr><td><b>Scale test</b></td><td>How rough or bright is a sound?</td><td>Rates one stimulus on several scales.</td></tr>
+</table>
 
-    
-    Staircase (Up-Down) Method: This is the adaptive testing algorithm. The test gets harder when the participant gets answers right and easier when they get answers wrong.
+## One file describes one experiment
 
-- ### Scale test
-    Rating test for a given stimulus (e.g., "How rough is this tone?"), answered on one or more Likert-button or slider scales stacked below a single play button.
+Each test has one self-contained config in [`configs/`](configs/).
+Every key in it has a comment that says what it does.
+These are the first two questions of [`configs/scale_testing.yml`](configs/scale_testing.yml), which give the scale test screen above.
+The comments are a short form of those in the file.
 
-- ### Questionnaire
-    Not a listening test, but can be added anywhere in an experiment: fully config-driven surveys with free-text, numeric, single-choice and multiple-choice questions, including follow-up questions that only appear depending on earlier answers. The predefined ones (see [`configs/questionnaires/`](configs/questionnaires/)) are a consent form - which also builds the anonymous participant ID used in the result file names - and a general questionnaire about the participant and the listening setup.
-
-> **Config-driven:** every test can be tailored in its `configs/<test>.yml`
-> file - wording, stimuli, scales, trial plan - without touching any Python.
-
-
-## Installation
-
-Clone the repository to your local machine. Navigate with `cd` to your desired 
-folder and run:
+```yaml
+questions:
+  - id: roughness                                 # the name of the question in the results
+    prompt: "How **rough** does the sound feel?"  # the text above the scale (Markdown)
+    scale_type: likert                            # a label for the results, nothing more
+    interaction_method: buttons                   # buttons, slider or bipolar_slider
+    scale_range: [1, 5]                           # one button for each whole number
+    labels: ["smooth", "rough"]                   # the words at the two ends of the scale
+  - id: brightness
+    prompt: "How **bright** is the sound?"
+    scale_type: continuous
+    interaction_method: slider                    # a slider in place of the buttons
+    scale_range: [0, 100]                         # the two ends of the slider
+    labels: ["dark", "bright"]
 ```
-git clone https://github.com/f-brinkmann/whispy.git
-```
-Then change into the cloned folder and install the package with all required
-dependencies:
+
+The [User Manual](docs/USER_MANUAL.md) says which key changes what.
+
+## The participant id and the questionnaires
+
+Before the test, a window of its own can be configured that asks the participant for an anonymous id.
+The id goes into the name of every results file, so the results carry no name (anonymised data).
+Its questions and the rules for the answers are in [`configs/participant_id.yml`](configs/participant_id.yml).
+
+Questionnaires are configured in YAML like everything else.
+A general socio-demographic questionnaire and a consent form are included in [`configs/questionnaires/`](configs/questionnaires/).
+
+## What an experiment looks like
+
+This is how a full experiment notebook runs, from the first cell to the last.
+It is one possible experiment: the setup, then welcome, a questionnaire, one listening test and thank-you, then the results.
+You can put the stages together in a different way, for example with more tests or more questionnaires.
+
+<p align="center">
+  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/session-dark.svg"><img src="docs/images/session.svg" alt="How a full experiment notebook runs, in three parts. Part 1, before the first window opens: read the config, check the sound files and the questions, load the sound, build the trials. An error stops the notebook. Part 2, the visible windows, as an example: welcome, questionnaire, the listening test and thank-you, then the last window closes. The listening test saves to the results file after every trial. Part 3, back in the notebook: a summary and plots from the results file. Part 3 could be skipped if you send the notebook file directly to participants." width="100%"></picture>
+</p>
+
+Each test comes as two notebooks in [`examples/`](examples/):
+
+- **`building_block_<test>.ipynb`** is the test alone: read the config, run, save. Use it to try a config, or copy its cells into your own notebook.
+- **`full_experiment_<test>.ipynb`** is the session in the picture, for a real participant.
+
+A full experiment can be left alone with a participant:
+
+- **A bad setup stops early.** A faulty config or sound file stops the notebook before a window opens.
+- **No screen is skipped.** Submit is refused until everything was heard and answered.
+- **The window cannot be closed by accident.**
+- **The results are saved after every trial.**
+- **The participant stays anonymous.** The id appears only in the file name.
+
+## From answers to plots
+
+The results are plain CSV files in `examples/results/`, one per session.
+Use them for your own statistics; for a quick look, whispy has plot functions and summary tables.
+
+<table>
+  <tr>
+    <td align="center"><code>plot_staircase()</code><br><sub>the track, its reversals, the threshold</sub></td>
+    <td align="center"><code>plot_abx_accuracy_by_section()</code><br><sub>accuracy against chance</sub></td>
+    <td align="center"><code>plot_mushra_mean_ratings()</code><br><sub>each rating and the means</sub></td>
+  </tr>
+  <tr>
+    <td width="33%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/plot-staircase-dark.png"><img src="docs/images/plot-staircase.png" alt="A staircase plot: the level falls over the first trials, then moves up and down between levels 6 and 8. The reversals are marked and a dashed line shows the estimated threshold of 7.5."></picture></td>
+    <td width="33%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/plot-abx-dark.png"><img src="docs/images/plot-abx.png" alt="An ABX accuracy plot: one bar near 0.93 for the easy pair and one near 0.53 for the hard pair, each with a confidence interval, and a dotted line at the chance level of 0.5."></picture></td>
+    <td width="33%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/plot-mushra-dark.png"><img src="docs/images/plot-mushra.png" alt="A MUSHRA plot: the single ratings and the mean rating of two test stimuli, one line for each of the two attributes."></picture></td>
+  </tr>
+</table>
+
+## Quick start
+
+whispy needs Python 3.11 or newer.
 
 ```bash
+git clone https://github.com/f-brinkmann/whispy.git
 cd whispy
 pip install -e .
 ```
 
-After this you can open the Jupyter notebooks in [`examples/`](examples/) in
-your preferred IDE and run them.
+Then open [`examples/full_experiment_abx.ipynb`](examples/full_experiment_abx.ipynb) in VS Code or JupyterLab and click **Run All**.
+The demo sounds are included, so the test runs as it is.
 
-### Requirements
-
-- Python >= 3.11
-- All Python dependencies (PyQt6, pyfar, sounddevice, pandas, ...) are
-  installed automatically by `pip install -e .`
-
-## Usage
-
-**New to whispy (or to Python)?** Start with the step-by-step
-[User Manual](docs/USER_MANUAL.md) - it covers installation, running the
-demos, designing your own experiment via the YAML configs, and troubleshooting.
-
-See the runnable demos in [`examples/`](examples/) - each test ships as a minimal
-`building_block_<test>.ipynb` and a full `full_experiment_<test>.ipynb`
-(a setup check with no window open, then welcome → participant id →
-consent → test → thank-you, all presented inside one shared fullscreen window):
-
-- `drag_and_drop_mushra` - MUSHRA-like drag-and-drop rating.
-- `staircase_n_afc` - adaptive staircase driving N-AFC trials.
-- `abx` - ABX discrimination.
-- `scale_testing` - attribute rating on Likert-button/slider scales.
-
-There are also building blocks for the questionnaire and the framing
-welcome/thank-you screens.
-
-Each notebook contains step-by-step instructions. Results are saved as CSV
-files into `examples/results/`; the full experiments additionally autosave
-after every trial, so even a crash mid-run loses at most the trial in
-progress.
-
-
-## Architecture
-
-A Jupyter notebook (the *driver*) reads one self-contained YAML config, an *orchestrator*
-turns it into a sequence of screens, a *run function* (`whispy.run_<test>`)
-shows them one after the other, a *UI* presents each screen - all inside
-one shared experiment window - and plays its stimuli through the audio
-*interface*, and every screen's answers are collected into a results table,
-combined with a participant's ID.
-
-```mermaid
-%% whispy architecture - paste into https://mermaid.live to export PNG/SVG
-%%{init: {"theme":"base","fontFamily":"Arial","themeVariables":{"fontFamily":"Arial","fontSize":"38px","lineColor":"#6b7280"},"flowchart":{"curve":"basis","nodeSpacing":80,"rankSpacing":110,"padding":18,"htmlLabels":false,"useMaxWidth":true}}}%%
-
-flowchart TB
-    subgraph DRV["Driver - examples/ notebooks"]
-        NB["building_block_*  ·  full_experiment_*"]
-    end
-
-    subgraph CFG["Configuration (YAML)"]
-        direction TB
-        C1["design.yml (shared theme incl. progress bar)"]
-        C2["drag_and_drop_mushra.yml · staircase_n_afc.yml · abx.yml · n_afc.yml · scale_testing.yml"]
-        C3["welcome.yml · thanks.yml"]
-        C4["questionnaires/*.yml"]
-    end
-
-    subgraph ORCH["Orchestration"]
-        SCH["ExperimentScheduler<br/>drives MUSHRA & ScaleTest<br/>randomizes → yields screen dicts<br/>(incl. trial progress)"]
-        SCR["mushra_screens() · abx_screens() · scale_test_screens() · staircase_screen()<br/>build screen dicts from the config"]
-        STC["Staircase<br/>drives staircase N-AFC<br/>adaptive up/down (incl. trial progress)"]
-        RUN["run_mushra() · run_abx() · run_scale_test() · run_staircase()<br/>show the screens in one window<br/>(close it after the run or after an error)"]
-    end
-
-    subgraph UI["UI layer (PyQt6)"]
-        EH["ExperimentHost<br/>(one shared window per experiment)"]
-        QU["Questionnaire"]
-        IN["InfoWindow"]
-        MU["DragAndDropMUSHRA"]
-        PI["ParticipantID"]
-        NA["NAFC"]
-        AB["ABX"]
-        ST["ScaleTest"]
-    end
-
-    subgraph AUD["Interface"]
-        FAC["build_stimuli_handler()<br/>reads output: key"]
-        SH["StimuliHandler (ABC)"]
-        SD["SoundDevice"]
-        OSC["OSCHandler"]
-    end
-
-    subgraph RES["Results"]
-        direction LR
-        GR["get_results() → pandas DataFrame"]
-        SR["save_results() → examples/results/*.csv"]
-    end
-
-    subgraph PLT["Plots and summaries"]
-        direction LR
-        PL["Plotting().plot_*() → in notebook"]
-        SM["abx_summary(), scale_test_summary() → table in notebook"]
-        SP["save_plot() → examples/results/plots/*.png"]
-    end
-
-
-    NB -->|"build_stimuli_handler(cfg)"| FAC
-    NB --> STC
-    NB --> SCR
-    NB -->|"screens, handler, parent=host"| RUN
-    RUN -->|"one blocking window per screen"| UI
-    RUN -->|"asks for the next screen"| STC
-    SCR -->|"screen dicts (ABX)"| AB
-    
-    SCR -->|"screen dicts"| MU
-    SCH -->|"randomized screens"| SCR
-    SCR -->|"screen dicts (one stimulus each)"| ST
-    SCR -->|"default build_screen"| STC
-    STC -->|"screen dicts (N-AFC)"| NA
-    FAC -->|"output: sounddevice"| SD
-    FAC -->|"output: osc"| OSC
-    SD -.-> SH
-    OSC -.-> SH
-    UI -->|"play(stimulus)"| SH
-    UI -->|"rows / trial"| GR
-    GR --> SR
-
-    SR -->|"reads results.csv"| PL
-    PL -.-> SP
-    SR --> SM
-
-    CFG -.-> AUD
-    CFG -. feeds every layer .-> ORCH
-    CFG -.-> UI
-
-
-    classDef cfg fill:#E9C46A,stroke:#C9A227,stroke-width:1.5px,color:#5a4708;
-    classDef orch fill:#E76F51,stroke:#c0492f,stroke-width:1.5px,color:#fff;
-    classDef ui fill:#2A9D8F,stroke:#1f6f64,stroke-width:1.5px,color:#fff;
-    classDef aud fill:#264653,stroke:#16303a,stroke-width:1.5px,color:#fff;
-    classDef res fill:#8AB17D,stroke:#5e8a4f,stroke-width:1.5px,color:#22331b;
-    classDef drv fill:#2D3142,stroke:#1b1d28,stroke-width:1.5px,color:#fff;
-    classDef plt fill:#94b1ff,stroke:#5E72A3,stroke-width:1.5px,color:#fff;
-
-    class C1,C2,C3,C4 cfg;
-    class SCH,SCR,STC orch;
-    class MU,NA,AB,ST,QU,IN,PI,EH ui;
-    class SH,SD,FAC,OSC aud;
-    class GR,SR res;
-    class NB drv;
-    class PL,SM,SP plt;
-
-    %% soft per-cluster background tints (a light wash of each group's colour)
-    style DRV fill:#ECEDF1,stroke:#2D3142,stroke-width:1.5px,color:#2D3142;
-    style CFG fill:#FBF3DC,stroke:#E9C46A,stroke-width:1.5px,color:#5a4708;
-    style ORCH fill:#FBE5DE,stroke:#E76F51,stroke-width:1.5px,color:#7a2e1c;
-    style UI fill:#DEF1EE,stroke:#2A9D8F,stroke-width:1.5px,color:#1f6f64;
-    style AUD fill:#DEE5E8,stroke:#264653,stroke-width:1.5px,color:#264653;
-    style RES fill:#E9F0E5,stroke:#8AB17D,stroke-width:1.5px,color:#3f5a33;
-    style PLT fill:#D3DFFF,stroke:#94b1ff,stroke-width:1.5px,color:#94b1ff;
-
-
-    %% edges: data flow in grey, the dotted config feeds in soft gold
-    linkStyle default stroke:#6b7280,stroke-width:1.6px;
-    linkStyle 16,17,18 stroke:#caa83f,stroke-width:1.4px;
-```
-
-> The same diagram lives in [`docs/architecture.mmd`](docs/architecture.mmd) -
-> the editable source you can paste into [mermaid.live](https://mermaid.live) to
-> export a PNG/SVG for slides. Keep the two in sync when you change it.
-
-
-## Example User Interfaces
-
-The ABX-test screen:
-
-<img src="docs/images/ABX_test_screen.png" width="450" alt="ABX Test Screen">
-
-The drag-and-drop-MUSHRA-test screen:
-
-<img src="docs/images/d_a_d_MUSHRA_screen.png" width="450" alt="Drag-and-drop-MUSHRA Test Screen">
+**New to whispy, or to Python?**
+The [User Manual](docs/USER_MANUAL.md) goes step by step through the installation, the demos, your own sound files, a real experiment and the common problems.
 
 ## Development
 
-Run the test suite with `pytest` from the repo root. It runs fully headless
-(Qt offscreen, audio playback stubbed), so no display or sound device is
-needed - it also works on CI runners.
+```bash
+pip install -e .
+pytest -q
+```
 
-## Authors and acknowledgement
+The tests need no display and no sound device: Qt draws offscreen and the playback is replaced by a stub.
 
-- Brinkmann, Fabian
-- Strobl, Tom
-- Ventura, Aron Manuel
-- Will, Maximilian
+The pictures of this page are made by three scripts in [`docs/images/`](docs/images/), so they can be made again after a change:
+`screenshots.py` builds the real windows from the real configs, `plots.py` draws the result plots, and `diagrams.py` writes the two diagrams.
 
-## License
+## Authors
 
-MIT - see [`LICENSE`](LICENSE).
+Tom Strobl<sup>1</sup>, Maximilian Will<sup>1</sup>, Aron Manuel Ventura<sup>1</sup>, Felix Hochbaum<sup>2</sup>, Fabian Brinkmann<sup>1</sup> and Ennes Sarradj<sup>2</sup>
+
+<sup>1</sup> Audio Communication Group, Technische Universität Berlin<br>
+<sup>2</sup> Engineering Acoustics, Technische Universität Berlin
+
+## Licence
+
+MIT, see [`LICENSE`](LICENSE).

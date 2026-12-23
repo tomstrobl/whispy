@@ -144,11 +144,9 @@ Each test exists in two notebook flavors:
   participant ID) → consent questionnaire → the test → thank-you screen.
 
 For a visual overview of how these pieces fit together (notebooks → configs →
-scheduler → UI windows → audio → results), see the architecture diagram in the
-[README](../README.md#architecture). Its editable source lives right next to
-this manual in [`docs/architecture.mmd`](architecture.mmd) - paste that file's
-contents into [mermaid.live](https://mermaid.live) to view it interactively or
-export a PNG/SVG for slides.
+scheduler → UI windows → audio → results), see the architecture diagram
+[`docs/images/architecture.svg`](images/architecture.svg), which you can also
+put on a slide.
 
 ## 6. The one idea you must understand: config files
 
