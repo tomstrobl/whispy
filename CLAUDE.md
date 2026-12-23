@@ -42,7 +42,7 @@ whispy/
   interfaces/               StimuliHandler (ABC), SoundDevice, OSCHandler, build_stimuli_handler()
   ui/base.py                _BaseUIWindow, ensure_qapplication, resolve_screen, build_progress_widget
   ui/                       ExperimentHost, InfoWindow, Questionnaire, DragAndDropMUSHRA, NAFC, ABX,
-                            ScaleTest, ParticipantID (legacy, unused by the notebooks)
+                            ScaleTest, ParticipantID
   utils/                    read_config, load_design, results.py (saving), stimuli_checks.py (check_stimuli), summaries.py (abx_summary, scale_test_summary), plotting.py, _markdown.format_markdown
 configs/                    one self-contained YAML per experiment, design.yml (shared look),
                             welcome.yml, thanks.yml, questionnaires/
@@ -146,7 +146,9 @@ MUSHRA and ScaleTest accumulate: pass the running DataFrame back in.
 - `save_results(results, name, results_dir="results", participant_id=None)` writes `<name>_<id>_<YYYYMMDD_HHMMSS>.csv`, or `<name>_<NNNN>_<timestamp>.csv` with the smallest number not yet used for that name when there is no id. It never overwrites.
 - `ResultsAutosaver(name, participant_id=...)` reserves that path at construction; `save(results)` rewrites it atomically after each trial. In the full experiments it is the results file. `Staircase.run(run_trial, after_trial=autosaver.save)` hooks it into the staircase.
 - `results_dir` is relative to the working directory. Notebooks run from `examples/`, so files land in `examples/results/`.
-- The participant id is an in-memory value built by `participant_id_from_consent()` from the consent questionnaire's `pid_1`..`pid_4` answers. It appears only in file names: no state file, no results column.
+- The participant id is an in-memory value from the `ParticipantID` window (`configs/participant_id.yml`), which a full experiment shows after the welcome screen and before the consent questionnaire. It appears only in file names: no state file, no results column.
+  The window refuses an empty field and an answer that does not match its field's `pattern`; `whispy.ui.check_participant_id(config)` checks the patterns in the setup cell, and at run time a broken pattern accepts every answer.
+  The consent questionnaire does not ask for the id. `participant_id_from_consent()` stays for a questionnaire of the user's own that asks `pid_1`..`pid_4`.
 - `Plotting().plot_*()` takes a DataFrame or a CSV path, saves a PNG to `<results_dir>/plots/` unless `save=False` (never overwriting: `_2`, `_3` as for CSVs), and only draws when given `ax=`. ABX accuracy uses Wilson intervals. There are no plots for scale testing.
 - `whispy.abx_summary(results)` and `whispy.scale_test_summary(results)` return the table a notebook shows after the run; they take a DataFrame or a CSV path too.
   `abx_summary` has one row per pair plus `overall`, with `n`, `n_correct`, `percent_correct` and the Wilson interval `ci_low`/`ci_high` in percent; `scale_test_summary` is the mean answer per stimulus and question.
@@ -165,14 +167,14 @@ MUSHRA and ScaleTest accumulate: pass the running DataFrame back in.
 
 ## Notebooks
 
-- Each test has a `building_block_<test>.ipynb` (config, run, save; the copy-paste source) and a `full_experiment_<test>.ipynb` (setup check with no window open, then welcome, consent, test, thank-you in one `ExperimentHost`, autosaving). The two share most cells: change both.
+- Each test has a `building_block_<test>.ipynb` (config, run, save; the copy-paste source) and a `full_experiment_<test>.ipynb` (setup check with no window open, then welcome, participant id, consent, test, thank-you in one `ExperimentHost`, autosaving). The two share most cells: change both.
 - In a full experiment no code cell above the welcome cell may open a window or use `host`: a bad config or stimulus set must stop the notebook before the participant sees anything. `tests/test_notebooks.py` checks the cell order (it reads the notebooks, it does not run them).
-- The setup cell of a full experiment calls `whispy.ui.check_questionnaire(config)` for every questionnaire the notebook shows later (`ui/questionnaire.py`; it checks the question types against `SUPPORTED_QUESTION_TYPES` and the `ui:` keys `Questionnaire` indexes directly). A new question type goes into that tuple too.
+- The setup cell of a full experiment calls `whispy.ui.check_participant_id(config)` for the id window and `whispy.ui.check_questionnaire(config)` for every questionnaire the notebook shows later (`ui/questionnaire.py`; it checks the question types against `SUPPORTED_QUESTION_TYPES` and the `ui:` keys `Questionnaire` indexes directly). A new question type goes into that tuple too.
 - Imports: a full experiment has all of them at the top of its setup cell, so a failing import stops it before the participant arrives (`tests/test_notebooks.py` checks this).
   A building block imports in the cell that needs the name, so a pasted cell works alone.
 - They are committed without outputs.
 - Paths are relative to `examples/` (`../configs/...`, `demo_stimuli/<test>`), so the folder stays flat.
-- Building blocks read `participant_id = globals().get('participant_id')` so a pasted consent block wires itself up.
+- Building blocks read `participant_id = globals().get('participant_id')` so a pasted participant id block (`building_block_participant_id.ipynb`) wires itself up.
 - Edit notebooks with the notebook tool, not by rewriting JSON. The tool stores a cell's source as one string; an `nbformat.read` and `nbformat.write` round trip afterwards restores the committed layout (one line per string), so the diff stays readable.
 - Demo WAVs are regenerated by running the generator script from inside its own folder.
 

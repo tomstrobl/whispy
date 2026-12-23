@@ -1,4 +1,5 @@
-# "Welcome" screen shown once before an experiment starts (before consent).
+# "Welcome" screen shown once before an experiment starts (before the
+# participant id and the consent).
 # The symmetric counterpart to configs/thanks.yml (the screen shown after the
 # experiment finishes). Rendered by whispy.ui.InfoWindow at the start of each
 # full-experiment notebook.

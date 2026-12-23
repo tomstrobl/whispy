@@ -67,8 +67,8 @@ demos, designing your own experiment via the YAML configs, and troubleshooting.
 
 See the runnable demos in [`examples/`](examples/) - each test ships as a minimal
 `building_block_<test>.ipynb` and a full `full_experiment_<test>.ipynb`
-(a setup check with no window open, then welcome → consent → test →
-thank-you, all presented inside one shared fullscreen window):
+(a setup check with no window open, then welcome → participant id →
+consent → test → thank-you, all presented inside one shared fullscreen window):
 
 - `drag_and_drop_mushra` - MUSHRA-like drag-and-drop rating.
 - `staircase_n_afc` - adaptive staircase driving N-AFC trials.
@@ -122,7 +122,7 @@ flowchart TB
         QU["Questionnaire"]
         IN["InfoWindow"]
         MU["DragAndDropMUSHRA"]
-        PI["ParticipantID (legacy)"]
+        PI["ParticipantID"]
         NA["NAFC"]
         AB["ABX"]
         ST["ScaleTest"]

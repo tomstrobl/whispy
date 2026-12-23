@@ -6,11 +6,14 @@ Result CSVs always carry a timestamp and, when available, a participant id:
 - ``{name}_{NNNN}_{timestamp}.csv`` otherwise, with the smallest 4-digit
   fallback number not yet used for ``name`` (see :func:`_next_number`).
 
-The consent questionnaire builds an anonymous id from its ``pid_1..pid_4``
-answers via :func:`participant_id_from_consent`. When several experiment blocks
-live in one notebook, keep that id in a ``participant_id`` variable and pass it to
-each :func:`save_results` call so all of a participant's files share it. There is
-deliberately no cross-notebook state file — the id is just an in-memory value.
+The participant id window (:class:`whispy.ui.ParticipantID`) gives an anonymous
+id. When several experiment blocks live in one notebook, keep that id in a
+``participant_id`` variable and pass it to each :func:`save_results` call so all
+of a participant's files share it. There is deliberately no cross-notebook state
+file — the id is just an in-memory value.
+
+A questionnaire that asks the ``pid_1..pid_4`` questions itself can build the
+same kind of id with :func:`participant_id_from_consent`.
 """
 
 from __future__ import annotations
@@ -23,7 +26,7 @@ from typing import Optional, Sequence
 
 import pandas as pd
 
-# Question ids the consent questionnaire uses to build the anonymous id.
+# Question ids that a questionnaire can use to build the anonymous id.
 _DEFAULT_PID_FIELDS = ("pid_1", "pid_2", "pid_3", "pid_4")
 
 
@@ -38,7 +41,11 @@ def participant_id_from_consent(
     fields: Sequence[str] = _DEFAULT_PID_FIELDS,
     separator: str = "",
 ) -> Optional[str]:
-    """Build the participant id from a consent questionnaire's results.
+    """Build the participant id from the results of a questionnaire.
+
+    The shipped notebooks take the id from the :class:`whispy.ui.ParticipantID`
+    window. Use this function when a questionnaire of your own asks for the
+    parts of the id.
 
     Concatenates the answers of the ``fields`` questions (default
     ``pid_1..pid_4``) in order. Returns ``None`` if the results do not contain

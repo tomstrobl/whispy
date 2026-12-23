@@ -98,6 +98,9 @@ def test_a_full_experiment_checks_everything_before_it_opens_the_window(path):
     assert shown
     for config in shown:
         assert first_cell_with(cells, f"check_questionnaire({config})") < window
+    # and so is the participant id window
+    assert first_cell_with(
+        cells, "check_participant_id(participant_id_config)") < window
 
     # no cell before the window needs it or opens a window of its own, so an
     # error there shows its own message and no window is left open
@@ -106,10 +109,12 @@ def test_a_full_experiment_checks_everything_before_it_opens_the_window(path):
     assert window_calls_before(cells, window) == []
     # and the screens for the participant come after it, in this order
     order = [first_cell_with(cells, text) for text in (
-        "InfoWindow(welcome['message']", "Questionnaire(questionnaire=",
+        "InfoWindow(welcome['message']",
+        "ParticipantID(participant_id_config=participant_id_config",
+        "Questionnaire(questionnaire=",
         "parent=host,\n", "InfoWindow(thanks['message']")]
     assert order == sorted(order) and order[0] == window
-    assert len(set(order)) == 4
+    assert len(set(order)) == 5
 
 
 @pytest.mark.parametrize("path", FULL_EXPERIMENTS, ids=lambda path: path.name)
@@ -140,6 +145,7 @@ def test_a_full_experiment_follows_the_output_key(path):
 @pytest.mark.parametrize("call", [
     'InfoWindow("Please wait")',
     "Questionnaire(questionnaire=consent)",
+    "ParticipantID()",
     "ExperimentHost()",
     "whispy.run_abx(screens, handler, cfg)",
     "results = whispy.run_mushra(screens, handler, cfg)",
@@ -161,6 +167,7 @@ def test_a_window_above_the_welcome_cell_is_found(path, call):
 
 @pytest.mark.parametrize("text", [
     "from whispy.ui import ExperimentHost, InfoWindow",
+    "check_participant_id(participant_id_config)",
     "# run_staircase opens the window later",
     "sim = whispy.simulate_staircase(cfg, seed=0)",
     "screens = whispy.abx_screens(cfg)",

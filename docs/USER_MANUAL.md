@@ -123,10 +123,11 @@ whispy/
 │   ├── scale_testing.yml
 │   ├── design.yml                 (shared look: colors, fonts, window size)
 │   ├── welcome.yml / thanks.yml   (the framing screens' text)
+│   ├── participant_id.yml         (the questions for the anonymous participant ID)
 │   └── questionnaires/            (consent + survey questions)
 ├── examples/           ← the notebooks YOU run
 │   ├── building_block_<test>.ipynb   (minimal: just the test + saving)
-│   ├── full_experiment_<test>.ipynb  (setup check → welcome → consent → test → thank-you)
+│   ├── full_experiment_<test>.ipynb  (setup check → welcome → participant ID → consent → test → thank-you)
 │   ├── demo_stimuli/                 (example WAVs for each demo)
 │   └── results/                      (your saved CSV files land here)
 └── whispy/             ← the Python package itself (you normally never touch it)
@@ -139,8 +140,8 @@ Each test exists in two notebook flavors:
   copy-paste source when assembling your own notebook.
 - **`full_experiment_<test>.ipynb`** - the version you run with a real
   participant: a check of the config and the stimuli with no window open →
-  welcome screen → consent questionnaire (which creates an anonymous
-  participant ID) → the test → thank-you screen.
+  welcome screen → participant ID window (which creates an anonymous
+  participant ID) → consent questionnaire → the test → thank-you screen.
 
 For a visual overview of how these pieces fit together (notebooks → configs →
 scheduler → UI windows → audio → results), see the architecture diagram in the
@@ -190,13 +191,15 @@ Two more building blocks provide the framing around a test:
 - `building_block_welcome_and_thanks.ipynb` - the welcome screen shown before
   everything and the thank-you screen shown at the end
   (`configs/welcome.yml`, `configs/thanks.yml`).
+- `building_block_participant_id.ipynb` - the window in which the
+  participant makes the anonymous participant ID
+  (`configs/participant_id.yml`, section 9).
 - `building_block_questionnaire.ipynb` - runs any questionnaire config
-  (demo: the general pre-experiment survey); run it with the consent
-  questionnaire (`configs/questionnaires/questionnaire_consent.yml`) and it
-  also creates the anonymous participant ID (section 9).
+  (demo: the general pre-experiment survey), for example the consent
+  questionnaire (`configs/questionnaires/questionnaire_consent.yml`).
 
 **To build your own custom experiment**, create a new notebook and paste
-cells from the building blocks in the order you want (welcome → consent →
+cells from the building blocks in the order you want (welcome → participant ID → consent →
 one or more tests → thanks). The full-experiment notebooks are exactly that,
 already assembled, with all imports in their setup cell. Paste from the
 building blocks: their cells bring their own imports.
@@ -265,7 +268,9 @@ letters).
 
 Use the `full_experiment_<test>.ipynb` notebook. It first **checks the
 setup** with no window open: it reads the config, runs the pre-flight check
-of the stimuli, checks the consent questionnaire config
+of the stimuli, checks the participant ID config
+(`whispy.ui.check_participant_id`: every `pattern` is a valid regular
+expression) and the consent questionnaire config
 (`whispy.ui.check_questionnaire`: every question `type` is supported and
 every `ui:` setting the questionnaire needs is there), builds the stimuli
 handler and builds the trial list. If
@@ -276,16 +281,24 @@ fix - before the participant sees anything. Then it runs, in order:
    `configs/welcome.yml` (markdown formatting works; a long line wraps at
    `info_max_text_width` in `configs/design.yml`, about 90 characters, and
    a wrapped line has the same line spacing as a line you break by hand).
-2. **Consent questionnaire** - records consent and general questions, and
-   builds an **anonymous participant ID** from four of the answers (e.g.
-   initials + a birthday digit → `HPo1`). No name is ever stored. The ID is
-   kept in memory for the rest of the notebook and is baked into the *names*
-   of all files saved for this participant.
-3. **The test itself** - every trial/screen swaps its content into the same
+2. **Participant ID window** - builds an **anonymous participant ID** from
+   four short answers (e.g. initials + a birthday digit → `HPo1`). Each
+   answer must be exactly one character: a letter for the names, a digit for
+   the birthday; a wrong answer shows a hint and the window stays open. The
+   ID is kept in memory for the rest of the notebook and is baked into the
+   *names* of all files saved for this participant, so the results of the
+   test carry no name. Edit the questions and their rules in
+   `configs/participant_id.yml`.
+3. **Consent questionnaire** - records the participant's full name, the
+   consent and general questions; its answers go to a file of their own
+   (`consent_<ID>_<timestamp>.csv`). This file holds the name together with
+   the ID, so keep it apart from the results that you share. Edit the
+   questionnaire in `configs/questionnaires/questionnaire_consent.yml`.
+4. **The test itself** - every trial/screen swaps its content into the same
    window; each cell blocks until the participant finishes.
-4. **Thank-you screen** - edit `configs/thanks.yml`.
+5. **Thank-you screen** - edit `configs/thanks.yml`.
 
-All four steps share **one fullscreen window**: the welcome cell opens it
+All five steps share **one fullscreen window**: the welcome cell opens it
 (`host = ExperimentHost()`) and the thank-you cell closes it, and every
 screen in between is drawn inside it - so the participant never sees your
 desktop, not even for a split second between two screens. If a cell fails

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import os
 import re
-from typing import Optional
+from typing import Any, Optional
 
 from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QFont
@@ -24,6 +24,8 @@ from .info_window import InfoWindow
 # Directory containing this file.
 # Required for loading the default participant_id config.
 FILEPATH = os.path.dirname(os.path.abspath(__file__))
+_DEFAULT_CONFIG = os.path.join(
+    FILEPATH, "..", "..", "configs", "participant_id.yml")
 
 
 class ParticipantID(_BaseUIWindow):
@@ -38,15 +40,16 @@ class ParticipantID(_BaseUIWindow):
     from ``configs/design.yml`` and may be overridden under the ``ui:`` block of
     ``configs/participant_id.yml``.
 
-    Note: the example notebooks no longer use this window — their participant
-    id comes from the consent questionnaire via
-    :func:`whispy.utils.participant_id_from_consent`. Kept as an alternative.
+    The full experiment notebooks show this window after the welcome screen
+    and before the consent questionnaire, so the id is separate from the
+    consent answers. Check the config in the setup cell with
+    :func:`check_participant_id`.
 
     Parameters
     ----------
-    participant_id_config : str or None, optional
-        Path to the config YAML. If ``None``, the default
-        ``configs/participant_id.yml`` is used.
+    participant_id_config : str, os.PathLike, dict or None, optional
+        The config: a YAML path or an already-loaded dict. If ``None``, the
+        default ``configs/participant_id.yml`` is used.
     blocking : bool, optional
         If ``True``, block until a valid id is submitted.
     debug : bool, optional
@@ -60,7 +63,7 @@ class ParticipantID(_BaseUIWindow):
     def __init__(
         self,
         *,
-        participant_id_config: Optional[str] = None,
+        participant_id_config: Any = None,
         blocking: bool = True,
         debug: bool = False,
         parent: Optional[QMainWindow] = None,
@@ -68,8 +71,7 @@ class ParticipantID(_BaseUIWindow):
         super().__init__(blocking=bool(blocking), debug=bool(debug), parent=parent)
 
         if participant_id_config is None:
-            participant_id_config = os.path.join(
-                FILEPATH, "..", "..", "configs", "participant_id.yml")
+            participant_id_config = _DEFAULT_CONFIG
         cfg = read_config(participant_id_config)
         cfg = cfg if isinstance(cfg, dict) else {}
         # The global theme from configs/design.yml is the base; the per-UI
@@ -239,12 +241,12 @@ class ParticipantID(_BaseUIWindow):
                 return
             # optional per-field pattern (multi-field) or overall pattern (single)
             if self._fields:
-                for field, part in zip(self._fields, parts):
-                    pat = str(field.get("pattern", "") or "") if isinstance(field, dict) else ""
-                    if pat and re.fullmatch(pat, part) is None:
-                        self._show_invalid_hint()
-                        return
-            elif self._pattern and re.fullmatch(self._pattern, parts[0]) is None:
+                patterns = [field.get("pattern") if isinstance(field, dict) else None
+                            for field in self._fields]
+            else:
+                patterns = [self._pattern]
+            if not all(_matches(pattern, part)
+                       for pattern, part in zip(patterns, parts)):
                 self._show_invalid_hint()
                 return
 
@@ -265,8 +267,86 @@ class ParticipantID(_BaseUIWindow):
             fontsize=self._task_fontsize,
             fontcolor=self._fontcolor,
             blocking=False,
+            screen_of=self,
         )
 
     def get_id(self) -> Optional[str]:
         """Return the submitted participant id (``None`` if none was entered)."""
         return self._participant_id
+
+
+def _matches(pattern: object, text: str) -> bool:
+    """Return whether ``text`` fully matches ``pattern``.
+
+    No pattern accepts every text. A pattern that is not a valid regular
+    expression accepts every text too: :func:`check_participant_id` reports it
+    before the experiment, and at run time it must not stop the participant.
+    """
+    pattern = str(pattern or "")
+    if not pattern:
+        return True
+    try:
+        return re.fullmatch(pattern, text) is not None
+    except re.error:
+        return True
+
+
+def check_participant_id(participant_id_config: Any = None) -> None:
+    """Check a participant id config before any window is opened.
+
+    Call it in the setup cell of a notebook, so that a mistake in the config
+    stops the notebook before the participant sees anything.
+
+    Parameters
+    ----------
+    participant_id_config : str, os.PathLike, dict or None, optional
+        The config, as given to ``ParticipantID``: a YAML path or an
+        already-loaded dict. If ``None``, the default
+        ``configs/participant_id.yml`` is checked.
+
+    Raises
+    ------
+    ValueError
+        One error that lists every problem found: a ``ui:`` block or a
+        ``fields:`` entry that is not a mapping, a ``fields:`` value that is
+        not a list, and a ``pattern`` that is not a valid regular expression.
+    """
+    if participant_id_config is None:
+        participant_id_config = _DEFAULT_CONFIG
+    cfg = read_config(participant_id_config)
+    if not isinstance(cfg, dict):
+        raise ValueError(
+            f"Participant id config {participant_id_config}: must be a mapping.")
+
+    problems: list[str] = []
+    ui = cfg.get("ui")
+    if ui is None:
+        ui = {}
+    elif not isinstance(ui, dict):
+        problems.append("`ui:` must be a mapping of settings.")
+        ui = {}
+
+    patterns = {"`ui: pattern`": ui.get("pattern")}
+    fields = ui.get("fields")
+    if fields is not None and not isinstance(fields, list):
+        problems.append("`ui: fields` must be a list with one entry for each text field.")
+        fields = None
+    for number, field in enumerate(fields or [], start=1):
+        if not isinstance(field, dict):
+            problems.append(
+                f"`ui: fields`, entry {number}: must be a mapping (`prompt`, `pattern`).")
+            continue
+        patterns[f"`ui: fields`, entry {number}: `pattern`"] = field.get("pattern")
+    for where, pattern in patterns.items():
+        if pattern in (None, ""):
+            continue
+        try:
+            re.compile(str(pattern))
+        except re.error as error:
+            problems.append(
+                f"{where} is not a valid regular expression ({error}): {pattern!r}.")
+
+    if problems:
+        raise ValueError(
+            f"Participant id config {participant_id_config}:\n- "
+            + "\n- ".join(problems))
