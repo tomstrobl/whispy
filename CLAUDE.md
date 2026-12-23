@@ -73,7 +73,7 @@ All four functions share these rules (`_run_screens` owns them; `run_staircase` 
 - Any `BaseException` (also a kernel interrupt, a failing `after_trial`) closes the window, also a `parent`, and is raised again. The close itself cannot raise.
 - After such an error the rows of the completed screens are in `error.partial_results` (for a staircase they stay in `staircase.get_results()`).
 - A window that is closed during a screen, or is not open when it is shown (a `parent` that was closed before), raises `whispy.WindowClosedError` in the same way: the default trial functions check `window.released`, which only `unblock()` (Submit or Continue) sets, so an unanswered screen never gives a row.
-- Optional hooks: `after_trial(results)` after every screen, `run_trial(screen, parent)` to replace how one screen is shown (it returns the screen's rows, or a bool for the staircase), `debug=`.
+- Optional hooks: `after_trial(results)` after every screen, `run_trial(screen, parent)` to replace how one screen is shown (it returns the screen's rows, or for the staircase a bool or `(correct, rt)`), `debug=`.
 - `run_mushra` shows an `InfoWindow` before each screen with `block_changed`; the text is `ui.block_message` in the MUSHRA config (`null` shows none, a broken template falls back to the default).
 
 `whispy.simulate_staircase(cfg, p_correct=None, seed=0)` runs a staircase config with a simulated listener and returns the finished `Staircase`; the staircase notebooks use it as the dry run.
@@ -183,8 +183,9 @@ MUSHRA and ScaleTest accumulate: pass the running DataFrame back in.
 
 - With `randomize_conditions` and more than one condition, a scheduler screen's `test` is a NumPy array of NumPy scalars; otherwise it is the plain list from the YAML. `mushra_screens` and `scale_test_screens` turn it into a list of plain Python values, and the UIs retry `play(str(id))` on a failed lookup.
 - `Staircase` levels run hardest to easiest; a step "down" lowers the index and is harder. The constructor rejects a negative `start_index`; `Staircase.from_config` counts a negative one from the end, so `-1` is the easiest level.
-- The staircase `rt` counts from the last `next_screen()`, or, in a loop without `build_screen`, from the previous `update()` (the construction for the first trial).
-- `rt` is seconds from screen shown to submit, except N-AFC with `autoplay`, where it starts when the run-through ends.
+- `rt` is seconds from screen shown to submit, except N-AFC with `autoplay`, where it starts when the run-through ends: when it has finished, or at the click or key that interrupts it.
+- `run_staircase` saves the `rt` of the N-AFC window: a staircase's `run_trial` returns a bool or `(correct, rt)`, and `run` hands `rt` to `update(correct, rt=None)`.
+  Without an `rt` (a custom `run_trial` that returns a bool, a manual loop) the staircase's own timer counts from the last `next_screen()`, or, in a loop without `build_screen`, from the previous `update()` (the construction for the first trial).
 - `whispy_dev.py` and `examples/results/` are git-ignored scratch space.
 
 ## Conventions

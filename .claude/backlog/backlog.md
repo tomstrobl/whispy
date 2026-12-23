@@ -66,7 +66,7 @@ Numbers are never reused. Closed items are struck through; long ones move to `cl
      Staircase: 20 rows, 0 correct, 0 reversals, the track ends at level 12.
      Fix direction: make "the window was closed" a different outcome from "the screen was submitted", so that `_run_screens` and `run_staircase` stop and keep `partial_results`; the submit path and the rule that a `parent` host stays open after a complete run must not move.
      Repro: `ui_shell_checks.py closed_host` and `ui_shell_checks.py reused_host`.
-   - **A2. With `test.autoplay: true` the `rt` column of the staircase results includes the whole automatic run-through, and when the participant interrupts the run-through the N-AFC window's own `rt` starts at the screen too.** [reproduced; re-run]
+   - ~~**A2. With `test.autoplay: true` the `rt` column of the staircase results includes the whole automatic run-through, and when the participant interrupts the run-through the N-AFC window's own `rt` starts at the screen too.**~~ **DONE** (branch `staircase-autoplay-rt`, 2026-12-23): `run_staircase` saves the window's `rt`, and an interrupted run-through sets the zero point at the interruption; both repros now give the time after the run-through; `tests/test_staircase_rt.py`. [reproduced; re-run]
      Where: `whispy/staircase.py:281` and `:312` (the staircase's own timer), `whispy/runners.py:404-408` (`show_nafc` reads only `correct_bool` from the window), `whispy/ui/n_afc.py:510` (the timer restarts only when the run-through finishes), `:442` (`_on_choice_clicked` cancels the run-through and leaves `_start_time`).
      Two hunters met it from two sides (`staircase`, `ui-trials`).
      3 intervals with the 1 s fallback duration, answer 0.5 s after the run-through: the staircase rows say 4.88 s and 4.70 s, the N-AFC windows say 0.52 s and 0.52 s.
@@ -391,6 +391,7 @@ Numbers are never reused. Closed items are struck through; long ones move to `cl
      The step, reversal, stop, clamp, threshold and progress breaks are all caught, so backlog item 1 holds.
      Fix direction: a test that fakes `time.time` and asserts `rt` per trial; one parametrized test over the invalid constructor values; a value test of the default `p_correct`.
      Repro: `staircase_mutate.py` (about 2 minutes).
+     The `rt` part is DONE (branch `staircase-autoplay-rt`, 2026-12-23): `tests/test_staircase_rt.py` and `tests/test_staircase.py` fail for "`rt` always 0" and for "timer started once only".
    - ~~**C8. No test notices when the conditions of a 2-condition section are no longer shuffled, or when an unseeded schedule is the same on every run.**~~ **DONE** (branch `night/scheduler-two-condition-shuffle-test`, 2026-12-14: two tests in `tests/test_experiment_scheduler.py` catch both edits)
      Where: `tests/test_experiment_scheduler.py:163` (`test_each_level_is_really_randomized` uses a 3-condition section only); code under test `whispy/experiment_scheduler.py:194` and `:157`.
      `n_conditions > 1` changed to `> 2`: 548 passed, and every section of the shipped MUSHRA config has exactly 2 conditions.
