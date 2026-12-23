@@ -42,7 +42,7 @@ _SCRIPT = textwrap.dedent("""
     from whispy.utils import read_config
 
     ensure_qapplication()
-    QTimer.singleShot(30000, lambda: os._exit(3))  # never hang
+    QTimer.singleShot(120000, lambda: os._exit(3))  # never hang
     out = {"screens": len(QGuiApplication.screens())}
 
     def pump():
@@ -161,7 +161,7 @@ def two_screen_run(tmp_path_factory):
                QT_QPA_PLATFORM=f"offscreen:configfile={config_file}")
     done = subprocess.run(
         [sys.executable, "-c", _SCRIPT], cwd=REPO, env=env,
-        capture_output=True, text=True, timeout=60)
+        capture_output=True, text=True, timeout=150)
     lines = [line for line in done.stdout.splitlines()
              if line.startswith("RESULT ")]
     assert done.returncode == 0 and lines, done.stdout + done.stderr

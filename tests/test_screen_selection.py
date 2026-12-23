@@ -48,7 +48,7 @@ from whispy.ui.base import ensure_qapplication, resolve_screen
 from whispy.utils import read_config
 
 ensure_qapplication()
-QTimer.singleShot(20000, lambda: os._exit(3))  # never hang the suite
+QTimer.singleShot(120000, lambda: os._exit(3))  # never hang the suite
 
 
 class Handler(StimuliHandler):
@@ -127,7 +127,7 @@ def two_screens(tmp_path_factory):
                PYTHONPATH=os.pathsep.join(
                    filter(None, [str(REPO), os.environ.get("PYTHONPATH")])))
     run = subprocess.run([sys.executable, "-c", SCRIPT], cwd=REPO, env=env,
-                         capture_output=True, text=True, timeout=60)
+                         capture_output=True, text=True, timeout=150)
     lines = [line for line in run.stdout.splitlines()
              if line.startswith("RESULT ")]
     assert run.returncode == 0 and lines, (

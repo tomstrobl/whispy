@@ -32,7 +32,7 @@ from whispy.ui import (
 from whispy.ui.base import _BaseUIWindow, ensure_qapplication
 from whispy.utils import ResultsAutosaver, read_config
 
-WATCHDOG_S = 30
+WATCHDOG_S = 120  # a busy computer once needed 24 s only to load the fonts
 
 
 # ------------------------------------------------------- one builder per UI
@@ -180,7 +180,7 @@ def run_scenario(name, **env):
     done = subprocess.run(
         [sys.executable, str(Path(__file__).resolve()), name],
         env={**os.environ, "PYTHONPATH": paths, **env},
-        capture_output=True, text=True, timeout=2 * WATCHDOG_S)
+        capture_output=True, text=True, timeout=WATCHDOG_S + 30)
     assert done.returncode == 0, done.stderr[-3000:]
     return json.loads(done.stdout.splitlines()[-1])
 
