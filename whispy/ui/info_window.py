@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from whispy.utils import load_design
 from whispy.utils._markdown import format_markdown
+from whispy.utils.config_checks import (
+    DESIGN_FILE, design_problems, info_screen_problems, raise_problems)
 from .base import (
     _BaseUIWindow,
     _markdown_document,
@@ -10,7 +12,7 @@ from .base import (
 )
 
 import math
-from typing import Optional
+from typing import Any, Optional
 
 from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QCloseEvent, QColor, QFont, QFontMetricsF, QScreen
@@ -354,3 +356,28 @@ def _resolve_max_text_width(value: object) -> Optional[float]:
     if not math.isfinite(chars) or chars <= 0:
         return float(_DEFAULT_MAX_TEXT_WIDTH)
     return chars
+
+
+def check_info_screen(config: Any) -> None:
+    """Check the config of an info screen before any window is opened.
+
+    The notebooks read ``ui: message`` (and ``ui: fullscreen``) of
+    ``configs/welcome.yml`` and ``configs/thanks.yml`` and show them with
+    :class:`InfoWindow`. :func:`whispy.check_experiment` includes this check.
+
+    Parameters
+    ----------
+    config : str, os.PathLike or dict
+        The config: a YAML path or an already-loaded dict.
+
+    Raises
+    ------
+    ValueError
+        One error that lists every problem found: a missing or empty
+        ``message``, a key that is not read, and a ``fullscreen`` that is not
+        true or false. ``configs/design.yml``, which holds the look of the
+        window, is checked with it.
+    """
+    raise_problems([
+        (DESIGN_FILE, design_problems()),
+        (config, info_screen_problems(config))])

@@ -172,7 +172,7 @@ Use spaces (never tabs), keep the indentation exactly as in the existing
 files, and put text containing special characters in quotes (`"like: this"`).
 A text needs quotes if it contains `: ` or ` #`, or starts with a character such as `*`, `%`, `@`, `[` or `{` - for example `task: "**Which** sound is louder?"`.
 Be careful with ` #`: without quotes, everything after it is cut off and there is no error.
-A key that whispy does not know is ignored, in most blocks without a message, so check the spelling if a setting has no effect.
+A key that whispy does not know, for example a misspelled one, stops the notebook in its setup cell, with an error that suggests the right key (section 9).
 
 Every config in `configs/` has **inline comments explaining each setting** -
 open one and read along.
@@ -231,6 +231,7 @@ Three more building blocks provide the framing around a test:
 
 **To build your own custom experiment**, create a new notebook **in the `examples/` folder** and paste the building blocks one after the other (welcome → participant ID → consent → one or more tests → thanks).
 Keep the cells of each block together and in their order, because the blocks use the same variable names; they bring their own imports.
+Each block checks its own config only when its cell runs, so add one check of all configs as the first cell (section 9).
 Put the participant ID block before everything that saves a file, or the file names have no ID.
 For the consent form, change `config_path` in the questionnaire block to `questionnaire_consent.yml`.
 
@@ -290,8 +291,8 @@ with a clear error that lists every violation):
   nothing, so the participant would hear a silent interval. Only a section's
   `reference:` may be empty (it means "no reference").
 
-The setup cell of every test notebook runs a **pre-flight check**,
-`whispy.utils.check_stimuli(config_path, stimuli_dir, strict=True)`.
+The setup cell of every test notebook runs a **pre-flight check** of the sounds.
+It is a part of `whispy.check_experiment` (section 9); to run it alone, call `whispy.utils.check_stimuli(config_path, stimuli_dir, strict=True)`.
 It lists every file with its sampling rate, duration and peak level, flags problems, and
 stops the notebook before anything is played if the stimulus set is not ready.
 Run the setup cell after any change to your stimuli, *before* seating a
@@ -308,20 +309,40 @@ letters).
 
 ## 9. Running a real experiment with participants
 
-Use the `full_experiment_<test>.ipynb` notebook. It first **checks the
-setup** with no window open: it reads the config, runs the pre-flight check
-of the stimuli (section 8), checks the participant ID config
-(`whispy.ui.check_participant_id`: every `pattern` is a valid regular
-expression) and the consent questionnaire config
-(`whispy.ui.check_questionnaire`: every question `type` is supported and
-every `ui:` setting the questionnaire needs is there), builds the stimuli
-handler and builds the trial list. If
-one of these checks fails, the notebook stops there with an error, before the
-participant sees anything.
+Use the `full_experiment_<test>.ipynb` notebook.
+It first **checks the setup** with no window open.
+If something is wrong, the notebook stops there with an error, before the participant sees anything.
 
-**The checks do not find every mistake.**
-For example, a MUSHRA `attribute:` that is not defined under `attributes:` shows an error only when the test opens, and the texts in `welcome.yml` and `thanks.yml` are not checked.
+**What is checked.**
+The setup cell calls `whispy.check_experiment` with every config that the notebook reads: the test, the welcome and thank-you texts, the participant ID window and the consent questionnaire, and also `configs/design.yml`.
+One error lists all mistakes of all files, each with the file, the block, the key, the wrong value and what is allowed.
+The check finds:
+
+- a **misspelled or unknown key**, with a suggestion: `` `experiment: repetition` is not a key that whispy knows (did you mean `repetitions`?) ``,
+- a **wrong value**: a word in place of a number, a color that does not exist, `"false"` in quotes, an unknown `interaction_method:`, a `scale_range:` that is not whole numbers,
+- a **missing or empty setting** that a window needs, such as `trial: task:`,
+- a **name that is not defined**: a MUSHRA `attribute:`, a stimulus id, a question under `depends_on:`,
+- every problem of the **sound files** (section 8).
+
+**What the check cannot find.**
+It cannot know what you meant: a wrong but valid value, such as the wrong sound file, is accepted.
+A color without quotes (`fontcolor: #ff0000`) is an empty value for YAML; in a `ui:` block it is ignored, and a text that is cut off at ` #` is accepted.
+The check does not look at the layout, for example a text that is too long for the screen, and it does not test whether the monitor in `screen:` is connected.
 So run the complete notebook once yourself, with sound, after every change and before the first participant.
+
+**In your own notebook** the same rule applies: check every config in the first cell, before the first window opens.
+Give the call the configs that your notebook uses:
+
+```python
+import whispy
+whispy.check_experiment(
+    'abx', '../configs/abx.yml', 'demo_stimuli/abx',   # or 'mushra', 'scale_test', 'staircase'
+    info_screens=['../configs/welcome.yml', '../configs/thanks.yml'],
+    participant_id='../configs/participant_id.yml',
+    questionnaires=['../configs/questionnaires/questionnaire_consent.yml'])
+```
+
+For a notebook with several tests, make one call for each test.
 
 Then the notebook runs, in order:
 
@@ -487,9 +508,12 @@ save_results(sys.last_value.partial_results, 'abx')
 To run the test again, **restart the kernel and run the whole notebook**.
 Do not run only the test cell again: a staircase remembers its earlier trials, so a stopped run would continue with the old answers, and a finished run would show no trial at all.
 
-**`ValueError` when the notebook loads the stimuli.**
-Read the message - it tells you exactly which rule from section 8 was broken
-(clipping, mixed sampling rates, a missing, empty, unreadable or cut-off file, an
+**`ValueError: The setup is not ready` in the setup cell.**
+Read the message: below the name of each file it lists every mistake with its place and what is allowed.
+Correct them, save the file and run the notebook again.
+"... is not a key that whispy knows" means a misspelled key, a key in the wrong block, or a wrong indentation.
+"... has no effect here" means that only another test or window reads this key: remove it.
+If the message is about the stimuli, a rule from section 8 was broken (clipping, mixed sampling rates, a missing, empty, unreadable or cut-off file, an
 empty id, or an id in the trial plan that isn't defined under `SoundDevice:`). The report printed
 above the error by the pre-flight check lists every file and every problem.
 

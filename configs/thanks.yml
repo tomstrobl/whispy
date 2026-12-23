@@ -1,7 +1,7 @@
 # "Thank you for participating" screen shown once after an experiment finishes.
-# The symmetric counterpart to configs/participant_id.yml (the screen shown
-# before the experiment). Rendered by whispy.ui.InfoWindow at the end of each
-# example notebook.
+# The symmetric counterpart to configs/welcome.yml (the screen shown before the
+# experiment starts). Rendered by whispy.ui.InfoWindow at the end of each
+# full-experiment notebook.
 #
 # The look (colors, fonts, button styling) is inherited from the global theme in
 # configs/design.yml so it matches the listening tests.
@@ -16,5 +16,6 @@ ui:
 
     You may now let the experimenter know that you are finished.
   # Show the screen fullscreen (matches the experiment windows). Set to false
-  # for a small centered popup.
+  # for a small centered popup. Only the building block reads this key: in a
+  # full experiment the screen is shown in the shared window (design.yml).
   fullscreen: true

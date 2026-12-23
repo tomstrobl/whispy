@@ -52,19 +52,18 @@ OSCHandler:
 # ------------------------------ Questions ---------------------------------- #
 # The rating scales stacked below the play button. You can:
 #
-#   A) Use a GLOBAL questions list (shown on EVERY screen):
+#   A) Use one list for ALL stimuli (`questions:`, shown on every screen):
 #      questions:
 #        - id: roughness
 #          ...
 #
-#   B) Use PER-STIMULUS questions (each stimulus rated on different scales):
+#   B) Ask OTHER questions for some stimuli: add `per_stimulus_questions:`, a
+#      second block that maps a stimulus id to its own list. Keep `questions:`:
+#      it is the list for every stimulus that has no list of its own.
 #      questions:
-#        _default:  # fallback for stimuli without a dedicated list
-#          - id: roughness
-#            ...
-#        smooth_dark:
-#          - id: roughness
-#            ...
+#        - id: roughness
+#          ...
+#      per_stimulus_questions:
 #        smooth_bright:
 #          - id: brightness
 #            ...
@@ -77,19 +76,22 @@ OSCHandler:
 #   scale_type         -> free label recorded in the results (e.g. likert,
 #                         continuous); purely descriptive
 #   interaction_method -> "buttons" (one selectable button per integer step),
-#                         "slider" (continuous horizontal slider) or
+#                         "slider" (horizontal slider) or
 #                         "bipolar_slider" (slider for a negative-to-positive
 #                         range, zero tick in the middle, no directional fill)
-#   scale_range        -> [min, max]; buttons get one button per integer step
-#                         (a negative-to-positive range like [-5, 5] puts the
-#                         0 button in the middle)
+#   scale_range        -> [min, max], two whole numbers; buttons get one button
+#                         per integer step (a negative-to-positive range like
+#                         [-5, 5] puts the 0 button in the middle). A slider
+#                         moves in whole numbers too, so give it a wide range
+#                         such as [0, 100], not [0, 1]. The range of a
+#                         bipolar_slider has the 0 in its middle, like [-50, 50]
 #   labels             -> optional wording: TWO entries are endpoint labels
 #                         (left/right of the scale); for buttons, one entry
 #                         PER STEP puts a small label under each button; a
 #                         bipolar_slider takes THREE entries as
 #                         [left, center, right] (center under the zero tick)
 
-# Global questions list: shown on every screen
+# Questions for every stimulus without a list under `per_stimulus_questions:`
 questions:
   - id: roughness
     prompt: "How **rough** does the sound feel?"
@@ -116,8 +118,10 @@ questions:
     scale_range: [-5, 5]
     labels: ["softer", "sharper"]
 
-# Uncomment below to use PER-STIMULUS questions instead of the global list above.
-# `whispy.scale_test_screens` looks up these per-stimulus definitions and passes them to ScaleTest.
+# Uncomment below to ask other questions for some stimuli. A stimulus that is
+# listed here gets ONLY its own list; every other stimulus gets `questions:`
+# above, so do not remove that block. Each key must be a stimulus id that the
+# `experiment:` block uses.
 #
 # per_stimulus_questions:
 #   smooth_dark:
@@ -178,8 +182,8 @@ ui:
   submit_hint: "Press Space (or click Play) to listen, rate every scale, then press Enter to submit."
   submit_button_text: "Submit ratings"
   # Trial progress bar ("Trial X of Y") below the submit button. The numbers
-  # come from the screen dict (`progress`), which the notebook fills in. The
-  # text may use {current}, {total} and {remaining}; look from design.yml.
+  # are filled in by `whispy.scale_test_screens`. The text may use {current},
+  # {total} and {remaining}; look from design.yml.
   show_progress: true
   progress_text: "Trial {current} of {total}"
 

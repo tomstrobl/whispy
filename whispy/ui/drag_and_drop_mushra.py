@@ -447,7 +447,7 @@ class _MainWindow(QWidget):
             raise ValueError("drag_and_drop_mushra config is required")
 
         task_fontsize = drag_and_drop_mushra["task_fontsize"]
-        task_spacing = drag_and_drop_mushra["task_spacing"]
+        task_spacing = int(drag_and_drop_mushra["task_spacing"])
         # Scale the task prompt with the window height like the other tests
         # (1.0 at the 600 px reference height, never below the configured
         # size). `window_size` is already resolved to pixels at this point.

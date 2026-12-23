@@ -10,6 +10,7 @@ import pandas
 
 from .screens import staircase_screen
 from .utils.config import read_config
+from .utils.config_checks import STAIRCASE_KEYS
 
 
 # Mapping from internal step direction to a human-readable label used in the
@@ -201,7 +202,8 @@ class Staircase:
         Raises
         ------
         ValueError
-            If ``trial.levels`` is missing or empty, if the default
+            If ``trial.levels`` is missing or empty or has an empty item, if
+            the default
             ``build_screen`` is used and a level equals ``trial.standard``,
             if the ``staircase:``
             block has a key that is not a parameter of this class, or if a
@@ -214,14 +216,17 @@ class Staircase:
             raise ValueError(
                 "Staircase.from_config needs a non-empty `trial.levels` "
                 "list in the config.")
+        # an empty level plays nothing: the target interval stays silent
+        for number, level in enumerate(levels, start=1):
+            if level is None:
+                raise ValueError(
+                    f"`trial.levels` has an empty item {number}. Give it a "
+                    f"stimulus id, or remove it.")
 
         rule = cfg.get("staircase") or {}
         if not isinstance(rule, dict):
             raise ValueError("`staircase:` in the config must be a mapping.")
-        allowed = {
-            "n_up", "n_down", "step", "big_step", "reversals_for_big_step",
-            "start_index", "max_reversals", "max_trials",
-            "reversals_for_threshold"}
+        allowed = set(STAIRCASE_KEYS)
         unknown = sorted(set(rule) - allowed)
         if unknown:
             raise ValueError(

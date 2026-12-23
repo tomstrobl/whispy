@@ -20,5 +20,6 @@ ui:
 
     Click **Continue** when you are ready to begin.
   # Show the screen fullscreen (matches the experiment windows). Set to false
-  # for a small centered popup.
+  # for a small centered popup. Only the building block reads this key: in a
+  # full experiment the screen is shown in the shared window (design.yml).
   fullscreen: true

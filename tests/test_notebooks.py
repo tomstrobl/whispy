@@ -19,6 +19,13 @@ import whispy.utils
 EXAMPLES = Path(__file__).resolve().parents[1] / "examples"
 NOTEBOOKS = sorted(EXAMPLES.glob("*.ipynb"))
 FULL_EXPERIMENTS = sorted(EXAMPLES.glob("full_experiment_*.ipynb"))
+# the name of each test in `whispy.check_experiment`
+TEST_NAMES = {
+    "abx": "abx",
+    "drag_and_drop_mushra": "mushra",
+    "scale_testing": "scale_test",
+    "staircase_n_afc": "staircase",
+}
 # what each full experiment builds from its config before the run
 BUILT_FROM_THE_CONFIG = {
     "full_experiment_abx.ipynb": ["whispy.abx_screens("],
@@ -59,6 +66,21 @@ def window_calls_before(cells, window):
     return [call for cell in cells[:window] for call in window_calls(cell)]
 
 
+def check_call(cell):
+    """Return the arguments of `whispy.check_experiment(...)` as source texts.
+
+    The positional arguments are under 0, 1, 2; the others under their name.
+    """
+    calls = [node for node in ast.walk(ast.parse(cell))
+             if isinstance(node, ast.Call)
+             and ast.unparse(node.func) == "whispy.check_experiment"]
+    assert len(calls) == 1
+    arguments = dict(enumerate(ast.unparse(arg) for arg in calls[0].args))
+    arguments.update((keyword.arg, ast.unparse(keyword.value))
+                     for keyword in calls[0].keywords)
+    return arguments
+
+
 def first_cell_with(cells, text):
     matches = [index for index, cell in enumerate(cells) if text in cell]
     assert matches, f"no code cell contains {text!r}"
@@ -85,22 +107,33 @@ def test_a_full_experiment_checks_everything_before_it_opens_the_window(path):
     cells = code_cells(path)
     window = first_cell_with(cells, "ExperimentHost()")
 
-    before = ["check_stimuli(config_path, stimuli_dir, strict=True)",
-              "build_stimuli_handler(config_path, stimuli_dir"]
-    for text in before + BUILT_FROM_THE_CONFIG[path.name]:
+    check = "whispy.check_experiment("
+    handler = "build_stimuli_handler(config_path, stimuli_dir"
+    for text in [check, handler] + BUILT_FROM_THE_CONFIG[path.name]:
         assert first_cell_with(cells, text) < window, text
-    # the stimuli are checked before they are loaded
-    setup = cells[first_cell_with(cells, before[0])]
-    assert setup.index(before[0]) < setup.index(before[1])
-    # every questionnaire shown in the window is checked before it opens
+    # the setup cell, the first one, checks the files before it loads them
+    setup = cells[0]
+    assert setup.index(check) < setup.index("cfg = read_config(config_path)")
+    assert setup.index(check) < setup.index(handler)
+
+    # the check knows every config that the notebook reads later
+    test = TEST_NAMES[path.stem.removeprefix("full_experiment_")]
+    assert check_call(setup) == {
+        0: repr(test), 1: "config_path", 2: "stimuli_dir",
+        "info_screens": "[welcome_config, thanks_config]",
+        "participant_id": "participant_id_config",
+        "questionnaires": "[consent_config]"}
+    checked = {"config_path", "welcome_config", "thanks_config",
+               "participant_id_config", "consent_config"}
+    named = set(re.findall(r"\b(\w+) = Path\([^\n]*\.yml'\)?", setup))
+    assert named == checked
+    for cell in cells[1:]:
+        assert ".yml'" not in cell
+        assert set(re.findall(r"read_config\((\w+)\)", cell)) <= checked
+    # every questionnaire shown in the window is one that is checked
     shown = [cell.split("Questionnaire(questionnaire=")[1].split(",")[0]
              for cell in cells[window:] if "Questionnaire(questionnaire=" in cell]
-    assert shown
-    for config in shown:
-        assert first_cell_with(cells, f"check_questionnaire({config})") < window
-    # and so is the participant id window
-    assert first_cell_with(
-        cells, "check_participant_id(participant_id_config)") < window
+    assert shown and set(shown) <= {"consent_config"}
 
     # no cell before the window needs it or opens a window of its own, so an
     # error there shows its own message and no window is left open
@@ -115,6 +148,29 @@ def test_a_full_experiment_checks_everything_before_it_opens_the_window(path):
         "parent=host,\n", "InfoWindow(thanks['message']")]
     assert order == sorted(order) and order[0] == window
     assert len(set(order)) == 5
+
+
+@pytest.mark.parametrize("name", sorted(TEST_NAMES))
+def test_a_building_block_checks_the_config_in_its_setup_cell(name):
+    cells = code_cells(EXAMPLES / f"building_block_{name}.ipynb")
+    assert check_call(cells[0]) == {
+        0: repr(TEST_NAMES[name]), 1: "config_path", 2: "stimuli_dir"}
+    assert cells[0].index("whispy.check_experiment(") < cells[0].index(
+        "build_stimuli_handler(config_path")
+    assert window_calls(cells[0]) == []
+
+
+@pytest.mark.parametrize("name, check", [
+    ("questionnaire", "check_questionnaire(config_path)"),
+    ("participant_id", "check_participant_id("),
+    ("welcome_and_thanks", "check_info_screen(welcome_config)"),
+    ("welcome_and_thanks", "check_info_screen(thanks_config)"),
+])
+def test_a_building_block_without_a_test_checks_its_config(name, check):
+    cells = code_cells(EXAMPLES / f"building_block_{name}.ipynb")
+    code = "\n".join(cells)
+    first_window = OPENS_A_WINDOW.search(code)
+    assert code.index(check) < first_window.start()
 
 
 @pytest.mark.parametrize("path", FULL_EXPERIMENTS, ids=lambda path: path.name)
@@ -168,6 +224,8 @@ def test_a_window_above_the_welcome_cell_is_found(path, call):
 @pytest.mark.parametrize("text", [
     "from whispy.ui import ExperimentHost, InfoWindow",
     "check_participant_id(participant_id_config)",
+    "whispy.check_experiment('abx', config_path, stimuli_dir)",
+    "check_info_screen(welcome_config)",
     "# run_staircase opens the window later",
     "sim = whispy.simulate_staircase(cfg, seed=0)",
     "screens = whispy.abx_screens(cfg)",

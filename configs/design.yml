@@ -19,8 +19,9 @@
 #   0, 1, 2, ...   -> screen index as reported by Qt (0 is usually primary)
 #   "<name>"       -> a screen by name, e.g. "DELL U2720Q" (substring is fine)
 # Invalid or unavailable values silently fall back to the primary screen, so a
-# missing second monitor can never keep an experiment from opening. Can be
-# overridden per UI in its own config's ui: block like any other design key.
+# missing second monitor can never keep an experiment from opening.
+# Set `screen` and `window_size` here and not in the ui: block of a test: the
+# shared window of a full experiment reads only this file.
 screen: primary
 # Default window size. Either [pixels_x, pixels_y] or "fullscreen".
 window_size: fullscreen
@@ -85,8 +86,9 @@ content_top_share: 0.6
 # The submit button and the fonts of the texts around it.
 submit_button_fontsize: 16
 submit_hint_fontsize: 6      # keyboard hint below the submit button
-# Vertical gap (px) between the submit button and the hint below it. Cannot
-# go below task_spacing (the layout's base spacing).
+# Vertical gap (px) between the submit button and the hint below it. A value
+# below task_spacing (the layout's base spacing, 24 above) has no effect, as
+# here: the gap is then task_spacing.
 submit_hint_spacing: 16
 
 # ------------------------------ Progress bar ------------------------------- #

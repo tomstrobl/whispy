@@ -17,6 +17,8 @@ from PyQt6.QtWidgets import (
 
 from whispy.utils import load_design, read_config
 from whispy.utils._markdown import format_markdown
+from whispy.utils.config_checks import (
+    DESIGN_FILE, design_problems, participant_id_problems, raise_problems)
 
 from .base import _BaseUIWindow, style_qpushbutton
 from .info_window import InfoWindow
@@ -296,6 +298,7 @@ def check_participant_id(participant_id_config: Any = None) -> None:
 
     Call it in the setup cell of a notebook, so that a mistake in the config
     stops the notebook before the participant sees anything.
+    :func:`whispy.check_experiment` includes this check.
 
     Parameters
     ----------
@@ -307,46 +310,14 @@ def check_participant_id(participant_id_config: Any = None) -> None:
     Raises
     ------
     ValueError
-        One error that lists every problem found: a ``ui:`` block or a
-        ``fields:`` entry that is not a mapping, a ``fields:`` value that is
-        not a list, and a ``pattern`` that is not a valid regular expression.
+        One error that lists every problem found: a key that whispy does not
+        know, a value that the window cannot use, a ``fields:`` value that is
+        not a list of mappings, and a ``pattern`` that is not a valid regular
+        expression. ``configs/design.yml``, which the window uses too, is
+        checked with it.
     """
     if participant_id_config is None:
         participant_id_config = _DEFAULT_CONFIG
-    cfg = read_config(participant_id_config)
-    if not isinstance(cfg, dict):
-        raise ValueError(
-            f"Participant id config {participant_id_config}: must be a mapping.")
-
-    problems: list[str] = []
-    ui = cfg.get("ui")
-    if ui is None:
-        ui = {}
-    elif not isinstance(ui, dict):
-        problems.append("`ui:` must be a mapping of settings.")
-        ui = {}
-
-    patterns = {"`ui: pattern`": ui.get("pattern")}
-    fields = ui.get("fields")
-    if fields is not None and not isinstance(fields, list):
-        problems.append("`ui: fields` must be a list with one entry for each text field.")
-        fields = None
-    for number, field in enumerate(fields or [], start=1):
-        if not isinstance(field, dict):
-            problems.append(
-                f"`ui: fields`, entry {number}: must be a mapping (`prompt`, `pattern`).")
-            continue
-        patterns[f"`ui: fields`, entry {number}: `pattern`"] = field.get("pattern")
-    for where, pattern in patterns.items():
-        if pattern in (None, ""):
-            continue
-        try:
-            re.compile(str(pattern))
-        except re.error as error:
-            problems.append(
-                f"{where} is not a valid regular expression ({error}): {pattern!r}.")
-
-    if problems:
-        raise ValueError(
-            f"Participant id config {participant_id_config}:\n- "
-            + "\n- ".join(problems))
+    raise_problems([
+        (DESIGN_FILE, design_problems()),
+        (participant_id_config, participant_id_problems(participant_id_config))])
