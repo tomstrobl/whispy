@@ -1,11 +1,13 @@
 """Headless tests for the Questionnaire UI and its `depends_on` visibility rules."""
+import csv
+
 import pytest
 from PyQt6.QtTest import QTest
 
 from whispy.ui import Questionnaire
 from whispy.ui.base import ensure_qapplication
 from whispy.ui.questionnaire import _dependency_satisfied
-from whispy.utils import read_config
+from whispy.utils import read_config, save_results
 
 
 @pytest.fixture
@@ -97,3 +99,27 @@ def test_numeric_comparison_is_by_value():
     assert not _dependency_satisfied(2.5, ["2"])
     assert not _dependency_satisfied(2.0, ["two"])
     assert not _dependency_satisfied(None, ["2"])
+
+
+@pytest.mark.parametrize("typed", ["0012345", "12345", "007"])
+def test_consent_saves_the_matriculation_number_as_typed(
+        configs, pump, tmp_path, typed):
+    q = Questionnaire(
+        questionnaire=str(configs / "questionnaires" / "questionnaire_consent.yml"),
+        blocking=False)
+    try:
+        widgets = _widgets(q)
+        QTest.keyClicks(widgets["full_name"].input, "Ann Example")
+        for name in ("id_1", "withdrawal", "matriculation_number"):
+            widgets[name]._buttons[0].click()
+        QTest.keyClicks(widgets["matriculation_number"]._other_widget.input, typed)
+        pump()
+        q._on_continue_clicked()
+        assert q.released
+        path = save_results(q.get_results(), "consent", tmp_path)
+    finally:
+        q._allow_close = True
+        q.close()
+    with open(path, encoding="utf-8", newline="") as file:
+        saved = {row["question"]: row["answer"] for row in csv.DictReader(file)}
+    assert saved["matriculation_number"] == typed

@@ -5,8 +5,10 @@ import pandas as pd
 import pytest
 
 import whispy
-from whispy.utils import (ResultsAutosaver, abx_summary, scale_test_summary,
-                          wilson_interval)
+from whispy.utils import (ResultsAutosaver, abx_summary, save_results,
+                          scale_test_summary, wilson_interval)
+from whispy.utils.plotting import Plotting
+from whispy.utils.summaries import _sorted_ids
 
 
 def abx_results(outcomes):
@@ -255,6 +257,130 @@ def test_scale_test_summary_reads_a_csv_and_gives_the_same_table(tmp_path):
 def test_scale_test_summary_names_the_missing_columns():
     with pytest.raises(ValueError, match="'question', 'answer'"):
         scale_test_summary(pd.DataFrame({"stimulus": [1]}))
+
+
+# ------------------------------------------------------- ids in a results CSV
+def read_back(tmp_path, results):
+    """The results as the summaries and plots read them from their CSV."""
+    return Plotting().read_results(save_results(results, "ids", tmp_path))
+
+
+@pytest.mark.parametrize("ids", [
+    ["01", "1", "1.0", "1e3"], ["NA", "None", "nan", "x"], ["1", "b", "010"],
+    ["1", "2", "10"]])
+@pytest.mark.parametrize("column", [
+    "test", "reference", "stimulus", "a", "b", "x", "question"])
+def test_ids_come_back_from_a_csv_as_written(tmp_path, column, ids):
+    results = pd.DataFrame({column: ids, "rating": 1.0})
+    assert read_back(tmp_path, results)[column].tolist() == ids
+
+
+def test_correct_and_selected_ids_come_back_as_written(tmp_path):
+    results = pd.DataFrame({"correct": ["01", "1.0"], "selected": ["01", "NA"]})
+    back = read_back(tmp_path, results)
+    assert back["correct"].tolist() == ["01", "1.0"]
+    assert back["selected"].tolist() == ["01", "NA"]
+
+
+def test_a_missing_id_in_a_csv_stays_missing(tmp_path):
+    results = pd.DataFrame({"reference": [None, "ref", None],
+                            "test": ["1", "2", "3"]})
+    assert read_back(tmp_path, results)["reference"].isna().tolist() == [
+        True, False, True]
+    results["reference"] = None
+    assert read_back(tmp_path, results)["reference"].isna().all()
+
+
+def test_the_other_columns_of_a_csv_keep_their_types(tmp_path):
+    results = pd.DataFrame({
+        "block": [1, 1], "section": [1, 2], "trial_id": [1, 2],
+        "section_name": [1, 2], "test": [1, 2], "rating": [0.5, 1.0],
+        "rt": [1.5, None]})
+    back = read_back(tmp_path, results)
+    for column in ("block", "section", "trial_id", "section_name"):
+        assert back[column].dtype.kind == "i", column
+    assert back["rating"].dtype.kind == back["rt"].dtype.kind == "f"
+
+
+@pytest.mark.parametrize("levels, kind", [
+    ([1, 2, 10], "i"), ([0.5, 1, 2], "f"), ([-3.0, 0.0, 1e-05], "f")])
+def test_a_staircase_csv_keeps_numeric_levels_and_boolean_correct(
+        tmp_path, levels, kind):
+    results = pd.DataFrame({
+        "trial": [1, 2, 3], "level_index": [0, 1, 2], "level": levels,
+        "correct": [True, False, True], "reversal": [False, True, False]})
+    back = read_back(tmp_path, results)
+    assert back["level"].dtype.kind == kind
+    assert back["level"].tolist() == levels
+    assert back["correct"].dtype.kind == back["reversal"].dtype.kind == "b"
+
+
+@pytest.mark.parametrize("names", [
+    ["01", "02", "10"], ["none", "NA", "None"], ["1", "1.0", "2"],
+    ["+3", "0", "-3"]])
+def test_names_that_are_no_numbers_come_back_as_written(tmp_path, names):
+    results = pd.DataFrame({"level": names, "section_name": names,
+                            "attribute": names, "level_index": [0, 1, 2]})
+    back = read_back(tmp_path, results)
+    for column in ("level", "section_name", "attribute"):
+        assert back[column].tolist() == names, column
+
+
+def test_ids_of_a_csv_with_an_index_column_stay_in_their_rows(tmp_path):
+    path = tmp_path / "edited.csv"
+    path.write_text("test,rating\n5,01,1\n7,1.0,2\n", encoding="utf-8")
+    assert Plotting().read_results(path)["test"].tolist() == ["01", "1.0"]
+
+
+def test_a_csv_with_a_missing_answer_is_scored_as_the_results(tmp_path):
+    # pandas holds the integer ids of `selected` as floats and saves "2.0".
+    results = pd.DataFrame({"section_name": "pair1", "correct": [2, 1, 3],
+                            "selected": [2, 3, None]})
+    path = save_results(results, "abx", tmp_path)
+    assert abx_summary(results).loc["overall", "n_correct"] == 1
+    pd.testing.assert_frame_equal(abx_summary(path), abx_summary(results))
+
+
+# ----------------------------------------------------------- order of the ids
+@pytest.mark.parametrize("ids, expected", [
+    ([10, 1, 2], ["1", "2", "10"]),
+    (["10", 2.5, "-1", None, float("nan")], ["-1", "2.5", "10"]),
+    (["1.0", "01", "1", "1"], ["01", "1", "1.0"]),
+    (["b", "10", 2], ["10", "2", "b"]),
+    (["2_1", "1_10", "1_2"], ["1_10", "1_2", "2_1"]),
+    (["nan", "10", "2"], ["10", "2", "nan"]),
+    ([], [])])
+def test_sorted_ids_is_numeric_only_if_every_id_is_a_number(ids, expected):
+    assert _sorted_ids(ids) == expected
+
+
+def test_scale_test_summary_orders_numbers_as_numbers():
+    results = scale_results([(stimulus, question, 1)
+                             for stimulus in (10, 1, 2) for question in (10, 9)])
+    summary = scale_test_summary(results)
+    assert list(summary.index) == ["1", "2", "10"]
+    assert list(summary.columns) == ["9", "10"]
+    assert (summary.index.name, summary.columns.name) == ("stimulus", "question")
+
+
+def test_scale_test_summary_keeps_ids_apart_that_are_the_same_number(tmp_path):
+    results = scale_results([
+        ("01", "1", 10), ("1.0", "1", 20), ("NA", "01", 30)])
+    summary = scale_test_summary(save_results(results, "scale", tmp_path))
+    assert list(summary.index) == ["01", "1.0", "NA"]
+    assert summary.loc["01", "1"] == 10 and summary.loc["1.0", "1"] == 20
+    pd.testing.assert_frame_equal(summary, scale_test_summary(results))
+
+
+@pytest.mark.parametrize("names, expected", [
+    ([10, 1, 2], ["1", "2", "10"]), (["01", "1"], ["01", "1"]),
+    (["x", "NA", "None"], ["NA", "None", "x"])])
+def test_abx_summary_of_a_csv_has_every_pair_in_order(
+        tmp_path, names, expected):
+    results = abx_results([(name, True) for name in names])
+    summary = abx_summary(save_results(results, "abx", tmp_path))
+    assert list(summary.index) == [*expected, "overall"]
+    pd.testing.assert_frame_equal(summary, abx_summary(results))
 
 
 # -------------------------------------------------------------------- exports

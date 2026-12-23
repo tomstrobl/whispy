@@ -358,8 +358,9 @@ Then the notebook runs, in order:
    the birthday; a wrong answer shows a hint and the window stays open. The
    ID is kept in memory for the rest of the notebook and is baked into the
    *names* of all files saved for this participant, so the results of the
-   test carry no name. Use the letters A to Z: other letters such as ä or é
-   are accepted, but the file name drops them or replaces them with `_`.
+   test carry no name. Letters such as Ö or é stay in the file name
+   (`abx_ÖPo1_...csv`); a character that is no letter or digit, such as a
+   space or a slash, becomes `_`.
    Upper and lower case count: `HPo1` and `hPo1` are two different IDs.
    Edit the questions and their rules in `configs/participant_id.yml`.
 3. **Consent questionnaire** - records the participant's full name, the
@@ -425,6 +426,7 @@ the end instead, so nothing is on disk before that.
 
 A CSV is a plain table: open it in Excel, or in Python with
 `pandas.read_csv(...)`.
+pandas turns ids that look like numbers into numbers (`01` becomes `1`); read such a file with `whispy.utils.Plotting().read_results(...)`, which keeps the ids as they are in the file.
 In Excel, import it with *Data > From Text/CSV* and do not save over the original file.
 
 | Test | One row per | Most important columns |
@@ -445,6 +447,7 @@ In Excel, import it with *Data > From Text/CSV* and do not save over the origina
 **Summaries and plots.** The notebooks show a summary table for ABX (percent correct with a 95 % confidence interval) and scale testing (mean answers), and plots for ABX, MUSHRA and the staircase.
 The plots are saved in `examples/results/plots/`, without the participant ID in their names.
 `whispy.abx_summary(...)`, `whispy.scale_test_summary(...)` and the functions of `whispy.utils.Plotting()` also take the path of a saved CSV, so you can use them later.
+Stimuli are in numeric order if all their ids are numbers (1, 2, 10), otherwise in alphabetical order.
 
 ## 11. Changing the look and the wording
 

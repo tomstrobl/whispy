@@ -79,4 +79,4 @@ questionnaire:
         other_question:
           other_question_value: "yes"
           prompt: Enter your matriculation number
-          type: numeric
+          type: text  # not numeric: that drops leading zeros

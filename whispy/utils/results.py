@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import os
 import re
+import unicodedata
 from datetime import datetime
 from pathlib import Path
 from typing import Optional, Sequence
@@ -31,9 +32,21 @@ _DEFAULT_PID_FIELDS = ("pid_1", "pid_2", "pid_3", "pid_4")
 
 
 def _sanitize(text: object) -> str:
-    """Make a string safe to embed in a file name."""
-    cleaned = re.sub(r"[^0-9A-Za-z._-]+", "_", str(text).strip())
-    return cleaned.strip("_") or "unknown"
+    """Make a string safe to embed in a file name.
+
+    Letters and digits of every language stay, also ``.``, ``_`` and ``-``;
+    anything else, such as a space or a slash, becomes ``_``. A letter such
+    as ``Ö`` can also be typed as ``O`` with a combining mark: both give the
+    same file name.
+    """
+    def keep(char: str) -> bool:
+        # category M: the marks of a letter that has no single character
+        return (char.isalnum() or char in "._-"
+                or unicodedata.category(char).startswith("M"))
+
+    composed = unicodedata.normalize("NFC", str(text).strip())
+    cleaned = "".join(char if keep(char) else " " for char in composed)
+    return re.sub(" +", "_", cleaned).strip("_") or "unknown"
 
 
 def participant_id_from_consent(
@@ -95,7 +108,8 @@ def _next_number(results_dir: Path, name: str) -> str:
     the range. Raises only when all of ``0001``..``9999`` are taken.
     """
     pattern = re.compile(
-        rf"^{re.escape(name)}_(\d{{4}})_\d{{8}}_\d{{6}}(?:_\d+)?\.csv$")
+        rf"^{re.escape(name)}_(\d{{4}})_\d{{8}}_\d{{6}}(?:_\d+)?\.csv$",
+        re.ASCII)
     used = {int(m.group(1)) for f in results_dir.glob(f"{name}_*.csv")
             if (m := pattern.match(f.name))}
     nxt = next((n for n in range(1, 10000) if n not in used), None)

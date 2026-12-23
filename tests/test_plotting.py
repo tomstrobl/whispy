@@ -15,7 +15,7 @@ import matplotlib.pyplot as mpl_plt
 import pandas as pd
 import pytest
 
-from whispy.utils import Plotting, ResultsAutosaver
+from whispy.utils import Plotting, ResultsAutosaver, save_results
 
 # plt.show() on the Agg backend warns about the non-interactive backend.
 pytestmark = pytest.mark.filterwarnings(
@@ -224,6 +224,80 @@ def test_plots_name_an_autosaver_file_before_the_first_trial(plotting,
     with pytest.raises(ValueError, match="is empty: the run stopped"
                                          " before the first trial"):
         plotting.plot_abx_rt_boxplot(path, results_dir=tmp_path)
+
+
+# ------------------------------------------------ ids: memory and CSV alike
+def _x_labels(plot, results):
+    _, ax = mpl_plt.subplots()
+    plot(results, ax=ax)
+    return [tick.get_text() for tick in ax.get_xticklabels()]
+
+
+@pytest.mark.parametrize("reference, ids, expected", [
+    ("ref", [10, 1, 2], ["ref / 1", "ref / 2", "ref / 10"]),
+    (1, [10, 2], ["1 / 2", "1 / 10"]),
+    ("ref", ["01", "02", "1.0", "1e3"],
+     ["ref / 01", "ref / 1.0", "ref / 02", "ref / 1e3"]),
+    ("ref", ["x", "None", "NA"], ["ref / NA", "ref / None", "ref / x"]),
+    ("ref", ["b", 10, 2], ["ref / 10", "ref / 2", "ref / b"]),
+    (None, [10, 1, 2], ["1", "2", "10"]),
+])
+def test_mushra_rating_plots_show_every_stimulus_in_order(
+        plotting, tmp_path, reference, ids, expected):
+    results = pd.DataFrame({
+        "reference": pd.Series([reference] * len(ids), dtype=object),
+        "test": pd.Series(ids, dtype=object), "attribute": "quality",
+        "rating": [float(i) for i in range(len(ids))], "rt": 1.0})
+    path = save_results(results, "mushra", tmp_path)
+    for plot in (plotting.plot_mushra_mean_ratings,
+                 plotting.plot_mushra_summary_distribution):
+        for source in (results, path, plotting.read_results(path)):
+            assert _x_labels(plot, source) == expected
+
+
+def test_mushra_means_belong_to_their_stimulus(plotting):
+    results = pd.DataFrame({
+        "reference": "ref", "test": [10, 1, 2, 10], "attribute": "quality",
+        "rating": [100.0, 10.0, 20.0, 50.0], "rt": 1.0})
+    _, ax = mpl_plt.subplots()
+    plotting.plot_mushra_mean_ratings(results, ax=ax)
+    assert list(ax.lines[0].get_ydata()) == [10.0, 20.0, 75.0]
+
+
+@pytest.mark.parametrize("names, expected", [
+    ([10, 1, 2], ["ABX / 1", "ABX / 2", "ABX / 10"]),
+    (["1", "01"], ["ABX / 01", "ABX / 1"]),
+    (["x", "NA"], ["ABX / NA", "ABX / x"])])
+def test_abx_accuracy_shows_every_pair_in_order(
+        plotting, tmp_path, names, expected):
+    results = pd.DataFrame({"block_name": "ABX", "section_name": names,
+                            "correct_bool": [True] + [False] * (len(names) - 1),
+                            "rt": 1.0})
+    path = save_results(results, "abx", tmp_path)
+    for source in (results, path):
+        _, ax = mpl_plt.subplots()
+        plotting.plot_abx_accuracy_by_section(source, ax=ax)
+        assert [t.get_text() for t in ax.get_xticklabels()] == expected
+        # the first row is the one correct pair
+        heights = [bar.get_height() for bar in ax.patches]
+        assert heights[expected.index(f"ABX / {names[0]}")] == 1.0
+        assert sum(heights) == 1.0
+
+
+@pytest.mark.parametrize("levels, axis", [
+    ([1, 2, 10], [1, 2, 10]), (["01", "02", "10"], [0, 1, 2]),
+    (["none", "NA", "None"], [0, 1, 2])])
+def test_staircase_axis_is_the_same_from_memory_and_csv(
+        plotting, tmp_path, levels, axis):
+    results = pd.DataFrame({
+        "trial": [1, 2, 3], "level_index": [0, 1, 2], "level": levels,
+        "correct": [True, False, True], "reversal": False, "rt": 1.0})
+    for source in (results, save_results(results, "staircase", tmp_path)):
+        _, ax = mpl_plt.subplots()
+        plotting.plot_staircase(source, ax=ax)
+        assert list(ax.lines[0].get_ydata()) == axis
+        if axis != levels:
+            assert [t.get_text() for t in ax.get_yticklabels()] == levels
 
 
 # --------------------------------------------------------- reference line
