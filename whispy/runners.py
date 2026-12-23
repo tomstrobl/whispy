@@ -14,7 +14,7 @@ All of them handle the window in the same way:
   open when the run is complete, so that the next part of the experiment can
   use it.
 - Without ``parent`` the function opens its own window and closes it when the
-  run is complete.
+  run is complete. A host that is open at that time stays open below it.
 - If anything goes wrong (an error, or an interrupt of the notebook kernel),
   the window is closed before the error is raised again. A window that a
   participant cannot close never stays on the screen, and closing it ends the
@@ -96,9 +96,12 @@ def _open_host(config: Any, debug: bool) -> ExperimentHost:
     """Open the window of a run that was given no ``parent``.
 
     The window takes its size, monitor and background from the same ``ui:``
-    block as the screens that are shown in it.
+    block as the screens that are shown in it. It leaves the host of the
+    notebook open: later cells still show their screens there, and the run
+    always closes its own window.
     """
-    return ExperimentHost(design=_ui_block(config), debug=debug)
+    return ExperimentHost(
+        design=_ui_block(config), debug=debug, replace_open=False)
 
 
 def _append(

@@ -387,6 +387,7 @@ desktop, not even for a split second between two screens. If the test cell
 fails, the window closes by itself. If another cell fails, close the window by
 running `host.close()` in a new cell.
 If you interrupt a cell that shows a screen (the stop button of the notebook), the window closes by itself in every cell; to go on, start again from the top of the notebook.
+If you run the welcome cell again while the window is open, a new window opens and the earlier one closes by itself.
 
 **Checklist per participant:**
 
