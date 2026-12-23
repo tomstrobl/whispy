@@ -60,6 +60,14 @@ def test_every_shipped_config_loads_to_what_plain_yaml_gives(configs):
             assert read_config(path) == yaml.safe_load(file), path.name
 
 
+def test_every_scale_value_of_the_shipped_mushra_config_is_a_number(configs):
+    # PyYAML reads -.5 as the text "-.5", but -0.5 as a number
+    attributes = read_config(configs / "drag_and_drop_mushra.yml")["attributes"]
+    for name, attribute in attributes.items():
+        for value in [*attribute["values"], attribute["neutral_value"]]:
+            assert type(value) in (int, float), f"{name}: {value!r}"
+
+
 def test_read_config_refuses_a_top_level_key_written_twice(tmp_path):
     path = tmp_path / "config.yml"
     path.write_text("ui:\n  a: 1\nui:\n  b: 2\n", encoding="utf-8")
