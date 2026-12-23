@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import Any, Callable, Dict, List, Optional, Sequence, Union
+from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple, Union
 import numbers
 import random
 import time
@@ -314,18 +314,20 @@ class Staircase:
         return screen
 
     # --------------------------------------------------------------- driving
-    def update(self, correct: bool) -> None:
+    def update(self, correct: bool, rt: Optional[float] = None) -> None:
         """Record the response for the current trial and advance the level.
-
-        The trial's ``rt`` counts from the last :meth:`next_screen`, or,
-        without one, from the previous :meth:`update` (the construction for
-        the first trial), so a loop without ``build_screen`` works too.
 
         Parameters
         ----------
         correct : bool
             Whether the participant's response on the current trial was
             correct.
+        rt : float, optional
+            The response time in seconds, e.g. the ``rt`` that the
+            :class:`whispy.ui.NAFC` window measured. By default the staircase
+            measures it: from the last :meth:`next_screen`, or, without one,
+            from the previous :meth:`update` (the construction for the first
+            trial), so a loop without ``build_screen`` works too.
 
         Raises
         ------
@@ -335,6 +337,8 @@ class Staircase:
         if self._finished:
             raise RuntimeError("staircase has finished; cannot update further")
         self._rt = time.time() - self._start_time
+        if rt is not None:
+            self._rt = float(rt)
 
         correct = bool(correct)
         self._trial += 1
@@ -421,7 +425,8 @@ class Staircase:
 
     def run(
         self,
-        run_trial: Callable[[Dict[str, Any]], bool],
+        run_trial: Callable[
+            [Dict[str, Any]], Union[bool, Tuple[bool, Optional[float]]]],
         after_trial: Optional[Callable[[pandas.DataFrame], Any]] = None,
     ) -> pandas.DataFrame:
         """Run the staircase to completion using a trial callback.
@@ -434,7 +439,9 @@ class Staircase:
         run_trial : callable
             Function called once per trial as ``run_trial(screen) -> bool``,
             where ``screen`` is produced by ``build_screen`` and the return
-            value is whether the response was correct.
+            value is whether the response was correct. It can also return
+            ``(correct, rt)`` with the response time in seconds; without an
+            ``rt`` the staircase measures it, see :meth:`update`.
         after_trial : callable, optional
             Called after every completed trial as ``after_trial(results)``
             with the trial history so far (as returned by
@@ -457,8 +464,9 @@ class Staircase:
         self._require_unused()
         while not self._finished:
             screen = self.next_screen()
-            correct = run_trial(screen)
-            self.update(correct)
+            answer = run_trial(screen)
+            correct, rt = answer if isinstance(answer, tuple) else (answer, None)
+            self.update(correct, rt=rt)
             if after_trial is not None:
                 after_trial(self.get_results())
         return self.get_results()
@@ -501,8 +509,9 @@ class Staircase:
         -------
         pandas.DataFrame
             One row per trial with columns ``trial``, ``level_index``,
-            ``level``, ``correct``, ``step`` (``"up"``/``"down"``/``""``), and
-            ``reversal``, and ``rt``.
+            ``level``, ``correct``, ``step`` (``"up"``/``"down"``/``""``),
+            ``reversal``, and ``rt`` (response time in seconds, see
+            :meth:`update`).
         """
         columns = ["trial", "level_index", "level", "correct", "step", "reversal", "rt"]
         return pandas.DataFrame(self._history, columns=columns)

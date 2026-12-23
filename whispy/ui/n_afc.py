@@ -530,7 +530,13 @@ class NAFC(_BaseUIWindow):
         self._autoplay_timer.start(max(0, round(delay * 1000)))
 
     def _cancel_autoplay(self) -> None:
-        """Stop the automatic run-through and clear its highlight (idempotent)."""
+        """Stop the automatic run-through and clear its highlight (idempotent).
+
+        An interrupted run-through ends here, so the reaction time counts from
+        now, as it counts from the end of one that finished.
+        """
+        if self._autoplay_timer.isActive():
+            self._start_time = time.time()
         self._autoplay_timer.stop()
         if self._autoplay_button is not None:
             self._autoplay_button = None
@@ -684,7 +690,10 @@ class NAFC(_BaseUIWindow):
         - correct : stimulus id marked as correct in screen (optional)
         - selected : stimulus id selected by participant (or None)
         - correct_bool : bool if correct info present
-        - rt : reaction time in seconds (float or None)
+        - rt : seconds from the screen being shown to Submit (float or None).
+          With ``test.autoplay: true`` it counts from the end of the automatic
+          run-through instead: when it has finished, or when the participant
+          interrupts it.
         """
         row = {
             k: self.screen.get(k) for k in ["block", "section", "trial_id", "block_name", "section_name"]
