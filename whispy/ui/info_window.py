@@ -14,9 +14,9 @@ from .base import (
 import math
 from typing import Any, Optional
 
-from PyQt6.QtCore import Qt
+from PyQt6.QtCore import QEvent, QObject, Qt
 from PyQt6.QtGui import QCloseEvent, QColor, QFont, QFontMetricsF, QScreen
-from PyQt6.QtWidgets import QFrame, QHBoxLayout, QLabel, QMainWindow, QPushButton, QScrollArea, QVBoxLayout, QWidget
+from PyQt6.QtWidgets import QApplication, QFrame, QHBoxLayout, QLabel, QMainWindow, QPushButton, QScrollArea, QVBoxLayout, QWidget
 
 # Module-level registry of top-level InfoWindows that are not stored by the user.
 # This keeps them alive so they don't get garbage collected before the user closes them.
@@ -107,6 +107,7 @@ class InfoWindow(_BaseUIWindow):
     ) -> None:
         super().__init__(blocking=blocking, debug=debug, parent=parent)
         self._screen_of = screen_of
+        self._closed_by_enter = False    # see `eventFilter()`
 
         # Fall back to the global theme so standalone info screens match the
         # other listening-test UIs. Explicit args still win.
@@ -335,11 +336,58 @@ class InfoWindow(_BaseUIWindow):
         # is managed by whoever owns the host.
         self.unblock()
 
+    def eventFilter(self, obj: QObject, event: QEvent) -> bool:  # type: ignore[override]
+        """Close the popup of a test window on Enter, like Continue does.
+
+        ``_BaseUIWindow._show_popup()`` installs this filter on the
+        application, in front of the key filter of the trial. An Enter that
+        goes to the test window counts too if Enter is Submit there
+        (``_enter_submits``); elsewhere it can belong to a text field.
+
+        A held Enter is one press: its auto-repeats do not close the popup
+        that it opened, and after it closed one they are kept from the test
+        window until the next real key press.
+        """
+        if event.type() != QEvent.Type.KeyPress:
+            return False
+        is_enter = event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter)
+        if self.isVisible():
+            if not is_enter or not (
+                    self._screen_of._enter_submits or self._receives(obj)):
+                return False
+            if not event.isAutoRepeat():
+                self._closed_by_enter = True
+                # Only hides this window, which can be the receiver of this
+                # very event; `_recently_closed` keeps it alive.
+                self._on_continue_clicked()
+                # The next Enter must reach the test window; not every
+                # system gives the focus back to it.
+                opener = self._opener_window()
+                if opener is not None:
+                    opener.activateWindow()
+            return True
+        if is_enter and event.isAutoRepeat():
+            return True
+        QApplication.instance().removeEventFilter(self)
+        return False
+
+    def _receives(self, obj: QObject) -> bool:
+        """Return whether an event for ``obj`` goes to this window.
+
+        Qt sends a key to the native window first, then to the widget with
+        the focus.
+        """
+        if isinstance(obj, QWidget):
+            return obj.window() is self
+        return obj is self.windowHandle()
+
     def closeEvent(self, event: QCloseEvent) -> None:
         # Remove from orphaned windows registry if present
         if self in _orphaned_windows:
             _orphaned_windows.remove(self)
         super().closeEvent(event)
+        if event.isAccepted() and not self._closed_by_enter:
+            QApplication.instance().removeEventFilter(self)
 
 
 def _resolve_max_text_width(value: object) -> Optional[float]:

@@ -202,6 +202,9 @@ normally change is the path to your sounds in the setup cell (section 8).**
 | Staircase N-AFC | `1`-`9` play and choose an interval (the last one played is the answer), `Enter` submits |
 | Scale testing | `Space` or `P` plays, `Enter` submits; the ratings need the mouse |
 
+If a screen is not complete, Submit opens a small window that says what is missing.
+`Enter` or its Continue button closes this window, and the other keys of the test keep working while it is open.
+
 **Good to know when you plan a test:**
 
 - **Random order.** MUSHRA and scale testing use a new random order in every run.

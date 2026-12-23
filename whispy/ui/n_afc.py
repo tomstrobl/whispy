@@ -68,6 +68,8 @@ class NAFC(_BaseUIWindow):
         to close it.
     """
 
+    _enter_submits = True  # see `_handle_key_press()`
+
     def __init__(
         self,
         *,

@@ -140,6 +140,8 @@ class ScaleTest(_BaseUIWindow):
         (keeps a running experiment in the same window across trials).
     """
 
+    _enter_submits = True  # see `_handle_key_press()`
+
     def __init__(
         self,
         *,
