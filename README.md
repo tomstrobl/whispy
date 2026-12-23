@@ -19,16 +19,16 @@
     <td align="center"><b>Staircase N-AFC</b></td>
   </tr>
   <tr>
-    <td width="50%"><img src="docs/images/screen-mushra.png" alt="The MUSHRA screen: tiles dragged onto a rating scale."></td>
-    <td width="50%"><img src="docs/images/screen-n-afc.png" alt="The N-AFC screen: three interval buttons, the second one is selected, and a Submit choice button."></td>
+    <td width="50%"><img src=".github/images/screen-mushra.png" alt="The MUSHRA screen: tiles dragged onto a rating scale."></td>
+    <td width="50%"><img src=".github/images/screen-n-afc.png" alt="The N-AFC screen: three interval buttons, the second one is selected, and a Submit choice button."></td>
   </tr>
   <tr>
     <td align="center"><b>ABX</b></td>
     <td align="center"><b>Scale test</b></td>
   </tr>
   <tr>
-    <td width="50%"><img src="docs/images/screen-abx.png" alt="The ABX screen: buttons to listen to A, B and X, and two answer buttons. A is selected."></td>
-    <td width="50%"><img src="docs/images/screen-scale-test.png" alt="The scale test screen: a Play button, a five-point button scale from smooth to rough and a slider from dark to bright."></td>
+    <td width="50%"><img src=".github/images/screen-abx.png" alt="The ABX screen: buttons to listen to A, B and X, and two answer buttons. A is selected."></td>
+    <td width="50%"><img src=".github/images/screen-scale-test.png" alt="The scale test screen: a Play button, a five-point button scale from smooth to rough and a slider from dark to bright."></td>
   </tr>
 </table>
 
@@ -85,7 +85,7 @@ It is one possible experiment: the setup, then welcome, a questionnaire, one lis
 You can put the stages together in a different way, for example with more tests or more questionnaires.
 
 <p align="center">
-  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/session-dark.svg"><img src="docs/images/session.svg" alt="How a full experiment notebook runs, in three parts. Part 1, before the first window opens: read the config, check the sound files and the questions, load the sound, build the trials. An error stops the notebook. Part 2, the visible windows, as an example: welcome, questionnaire, the listening test and thank-you, then the last window closes. The listening test saves to the results file after every trial. Part 3, back in the notebook: a summary and plots from the results file. Part 3 could be skipped if you send the notebook file directly to participants." width="100%"></picture>
+  <picture><source media="(prefers-color-scheme: dark)" srcset=".github/images/session-dark.svg"><img src=".github/images/session.svg" alt="How a full experiment notebook runs, in three parts. Part 1, before the first window opens: read the config, check the sound files and the questions, load the sound, build the trials. An error stops the notebook. Part 2, the visible windows, as an example: welcome, questionnaire, the listening test and thank-you, then the last window closes. The listening test saves to the results file after every trial. Part 3, back in the notebook: a summary and plots from the results file. Part 3 could be skipped if you send the notebook file directly to participants." width="100%"></picture>
 </p>
 
 Each test comes as two notebooks in [`examples/`](examples/):
@@ -113,9 +113,9 @@ Use them for your own statistics; for a quick look, whispy has plot functions an
     <td align="center"><code>plot_mushra_mean_ratings()</code><br><sub>each rating and the means</sub></td>
   </tr>
   <tr>
-    <td width="33%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/plot-staircase-dark.png"><img src="docs/images/plot-staircase.png" alt="A staircase plot: the level falls over the first trials, then moves up and down between levels 6 and 8. The reversals are marked and a dashed line shows the estimated threshold of 7.5."></picture></td>
-    <td width="33%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/plot-abx-dark.png"><img src="docs/images/plot-abx.png" alt="An ABX accuracy plot: one bar near 0.93 for the easy pair and one near 0.53 for the hard pair, each with a confidence interval, and a dotted line at the chance level of 0.5."></picture></td>
-    <td width="33%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/plot-mushra-dark.png"><img src="docs/images/plot-mushra.png" alt="A MUSHRA plot: the single ratings and the mean rating of two test stimuli, one line for each of the two attributes."></picture></td>
+    <td width="33%"><picture><source media="(prefers-color-scheme: dark)" srcset=".github/images/plot-staircase-dark.png"><img src=".github/images/plot-staircase.png" alt="A staircase plot: the level falls over the first trials, then moves up and down between levels 6 and 8. The reversals are marked and a dashed line shows the estimated threshold of 7.5."></picture></td>
+    <td width="33%"><picture><source media="(prefers-color-scheme: dark)" srcset=".github/images/plot-abx-dark.png"><img src=".github/images/plot-abx.png" alt="An ABX accuracy plot: one bar near 0.93 for the easy pair and one near 0.53 for the hard pair, each with a confidence interval, and a dotted line at the chance level of 0.5."></picture></td>
+    <td width="33%"><picture><source media="(prefers-color-scheme: dark)" srcset=".github/images/plot-mushra-dark.png"><img src=".github/images/plot-mushra.png" alt="A MUSHRA plot: the single ratings and the mean rating of two test stimuli, one line for each of the two attributes."></picture></td>
   </tr>
 </table>
 
@@ -143,9 +143,6 @@ pytest -q
 ```
 
 The tests need no display and no sound device: Qt draws offscreen and the playback is replaced by a stub.
-
-The pictures of this page are made by three scripts in [`docs/images/`](docs/images/), so they can be made again after a change:
-`screenshots.py` builds the real windows from the real configs, `plots.py` draws the result plots, and `diagrams.py` writes the two diagrams.
 
 ## Authors
 

@@ -9,7 +9,6 @@ import pandas
 from PyQt6.QtCore import QLocale, Qt, pyqtSignal
 from PyQt6.QtGui import QColor, QFont, QFontMetrics, QValidator
 from PyQt6.QtWidgets import (
-    QApplication,
     QButtonGroup,
     QCheckBox,
     QHBoxLayout,

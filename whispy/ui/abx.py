@@ -4,7 +4,7 @@ import os
 import random
 import time
 from functools import partial
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, Optional
 
 from PyQt6.QtCore import QEvent, Qt, QTimer
 from PyQt6.QtGui import QFont

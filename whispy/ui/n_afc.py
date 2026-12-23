@@ -37,7 +37,7 @@ class NAFC(_BaseUIWindow):
     Notes
     -----
     - Minimal, modular scaffold following the project's UI patterns.
-    - Config-driven via ``configs/n_afc.yml``.
+    - Config-driven via ``configs/staircase_n_afc.yml``.
     - Uses a ``StimuliHandler`` to play stimuli by id.
 
     Parameters
@@ -53,7 +53,7 @@ class NAFC(_BaseUIWindow):
         The N-AFC config — a YAML path or an already-loaded dict (e.g. a
         combined experiment config such as ``configs/staircase_n_afc.yml``;
         its ``ui:`` and ``test:`` blocks are used). If ``None``,
-        ``configs/n_afc.yml`` from the package is used.
+        ``configs/staircase_n_afc.yml`` from the package is used.
     blocking : bool, optional
         If ``True``, block until the trial is submitted (via
         ``wait_until_closed``).
@@ -104,7 +104,8 @@ class NAFC(_BaseUIWindow):
 
         # load UI/test config and resolve all settings once
         if n_afc_config is None:
-            n_afc_config = os.path.join(FILEPATH, "..", "..", "configs", "n_afc.yml")
+            n_afc_config = os.path.join(
+                FILEPATH, "..", "..", "configs", "staircase_n_afc.yml")
         cfg = read_config(n_afc_config)
         cfg = cfg if isinstance(cfg, dict) else {}
         # The global theme from configs/design.yml is the base; the per-UI

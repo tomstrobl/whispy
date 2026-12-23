@@ -181,7 +181,7 @@ def test_load_design_can_read_another_design_file(tmp_path):
 
 
 @pytest.mark.parametrize("name", [
-    "abx.yml", "drag_and_drop_mushra.yml", "n_afc.yml", "scale_testing.yml",
+    "abx.yml", "drag_and_drop_mushra.yml", "scale_testing.yml",
     "staircase_n_afc.yml"])
 def test_a_shipped_ui_block_wins_over_the_design_file(configs, design, name):
     ui = read_config(str(configs / name))["ui"]

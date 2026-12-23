@@ -145,7 +145,7 @@ Each test exists in two notebook flavors:
 
 For a visual overview of how these pieces fit together (notebooks → configs →
 scheduler → UI windows → audio → results), see the architecture diagram
-[`docs/images/architecture.svg`](images/architecture.svg), which you can also
+[`.github/images/architecture.svg`](../.github/images/architecture.svg), which you can also
 put on a slide.
 
 ## 6. The one idea you must understand: config files

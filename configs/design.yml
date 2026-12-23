@@ -4,7 +4,7 @@
 # This file is the single source of truth for how every listening test looks
 # (DragAndDropMUSHRA, NAFC, Questionnaire, InfoWindow). Each UI loads these
 # values via `whispy.utils.load_design()` and may override individual keys in
-# its own config (configs/n_afc.yml, configs/drag_and_drop_mushra.yml,
+# its own config (configs/staircase_n_afc.yml, configs/drag_and_drop_mushra.yml,
 # configs/questionnaires/questionnaire.yml). Change a color here and it changes
 # everywhere.
 #
