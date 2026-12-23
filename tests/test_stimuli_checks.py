@@ -346,6 +346,71 @@ def test_check_rejects_an_unknown_output(good_set, capsys):
     assert "unknown output backend" in capsys.readouterr().out
 
 
+# ------------------------------------------------------------- output device
+def test_check_asks_the_output_device_about_every_format(
+        good_set, output_device, capsys):
+    cfg, folder = good_set
+    sf.write(folder / "b.wav", np.full((441, 2), 0.1), 44100)
+
+    assert check_stimuli(cfg, folder, strict=True) is True
+    # float32 is what sounddevice.play makes of the float64 samples
+    assert output_device.asked == [(1, 44100, "float32"),
+                                   (2, 44100, "float32")]
+    assert "Output device: Fake speakers" in capsys.readouterr().out
+
+
+def test_check_fails_for_more_channels_than_the_device_has(
+        good_set, output_device):
+    cfg, folder = good_set
+    sf.write(folder / "b.wav", np.full((441, 4), 0.1), 44100)
+    output_device.channels = 2
+
+    with pytest.raises(ValueError) as error:
+        check_stimuli(cfg, folder, strict=True)
+    message = str(error.value)
+    assert "id 'b': the output device 'Fake speakers' (2 channels)" in message
+    assert "4 channel(s) at 44100 Hz (Invalid number of channels" in message
+
+
+def test_check_fails_for_a_sampling_rate_the_device_refuses(
+        good_set, output_device):
+    cfg, folder = good_set
+    output_device.refused_rates = (44100,)
+
+    with pytest.raises(ValueError, match="id 'a', 'b': the output device .*"
+                                         r"44100 Hz \(Invalid sample rate"):
+        check_stimuli(cfg, folder, strict=True)
+
+
+def test_check_fails_without_an_output_device(good_set, output_device):
+    cfg, folder = good_set
+    output_device.missing = True
+    with pytest.raises(ValueError, match="there is no output device"):
+        check_stimuli(cfg, folder, strict=True)
+
+
+def test_a_device_check_that_cannot_run_is_a_note_and_no_problem(
+        good_set, monkeypatch, capsys):
+    cfg, folder = good_set
+
+    def broken(*args, **kwargs):
+        raise OSError("PortAudio library not found")
+
+    monkeypatch.setattr("sounddevice.query_devices", broken)
+    assert check_stimuli(cfg, folder, strict=True) is True
+    assert "could not be checked (OSError: PortAudio library not found)" \
+        in capsys.readouterr().out
+
+
+def test_osc_output_asks_no_device(good_set, output_device):
+    cfg, _ = good_set
+    output_device.missing = True
+    cfg.update(output="osc", OSCHandler={"stimuli": {
+        "a": {"address": "/a"}, "b": {"address": "/b"}}})
+    assert check_stimuli(cfg, strict=True) is True
+    assert output_device.asked == []
+
+
 # ----------------------------------------------------------------------- OSC
 @pytest.fixture
 def osc_cfg():

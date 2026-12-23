@@ -6,6 +6,7 @@ build small inline ``experiment:`` blocks and check every screen.
 import copy
 import time
 
+import numpy as np
 import pytest
 import yaml
 
@@ -199,6 +200,41 @@ def test_an_unseeded_schedule_takes_its_seed_from_the_clock(monkeypatch):
     # the same clock gives the same schedule, another clock another one
     assert unseeded_at(1000.0) == unseeded_at(1000.0)
     assert unseeded_at(1000.0) != unseeded_at(2000.0)
+
+
+@pytest.mark.parametrize("conditions", [
+    [2, 3, "anchor"], [1, 2, 0.5], ["a", "b", "c"], [1, 2, 3]])
+@pytest.mark.parametrize("seed", range(5))
+def test_a_shuffled_id_keeps_its_type(conditions, seed):
+    test = whispy.ExperimentScheduler(
+        experiment=one_section(conditions), random_seed=seed).schedule[0]["test"]
+
+    assert type(test) is list
+    assert sorted(map(repr, test)) == sorted(map(repr, conditions))
+
+
+def test_a_seed_gives_the_order_that_a_shuffle_of_the_ids_gives():
+    # the ids were shuffled directly once: a study with a fixed seed must
+    # keep its order
+    for conditions in ([1, 2, 3, 4, 5], ["ref", "a", "bb"]):
+        for seed in range(20):
+            rng = np.random.default_rng(seed)
+            shuffled = [rng.permutation(conditions).tolist()
+                        for _ in range(2)]
+            experiment = one_section(conditions)
+            experiment[0]["block"].append(experiment[0]["block"][1])
+            screens = whispy.ExperimentScheduler(
+                experiment=experiment, random_seed=seed,
+                randomize_sections=False).schedule
+            assert [list(screen["test"]) for screen in screens] == shuffled
+
+
+def test_a_text_in_place_of_the_list_of_ids_is_refused():
+    # not shuffled into its letters
+    experiment = one_section([])
+    experiment[0]["block"][1]["section"]["test"] = "anchor"
+    with pytest.raises(ValueError, match="'S' must be a list.*'anchor'"):
+        whispy.ExperimentScheduler(experiment=experiment, random_seed=1)
 
 
 # ---------------------------------------------------------------- splitting

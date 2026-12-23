@@ -192,7 +192,14 @@ def _course(
             conditions = section["test"]
 
             if randomize_conditions and n_conditions > 1:
-                conditions = rng.permutation(conditions)
+                if not isinstance(conditions, (list, tuple, np.ndarray)):
+                    raise ValueError(
+                        f"`test:` of section {section.get('section_name')!r} "
+                        f"must be a list of stimulus ids, not {conditions!r}")
+                # shuffle positions, not the ids: a NumPy array of the ids
+                # has one type and would turn [2, 'anchor'] into text
+                conditions = [
+                    conditions[i] for i in rng.permutation(n_conditions)]
 
             # split conditions across multiple rating GUIs
             n_gui = int(np.ceil(n_conditions / max_conditions_per_gui))

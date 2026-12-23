@@ -5,7 +5,7 @@ from typing import Optional
 
 from whispy.utils import read_config
 from whispy.utils.stimuli_checks import (
-    _check_osc_block, _load_audio_stimuli)
+    _check_osc_block, _find_stimulus_id, _load_audio_stimuli)
 
 import sounddevice as sd
 
@@ -110,10 +110,18 @@ class SoundDevice(StimuliHandler):
         Parameters
         ----------
         stimulus : str
-            The name of the stimulus as defined in the stimuli configuration
+            The name of the stimulus as defined in the stimuli configuration.
+            An id that is not defined there is looked up as text too (``1``
+            finds ``"1"``).
+
+        Raises
+        ------
+        KeyError
+            If the stimulus is not defined.
         """
         sd.stop()
-        sd.play(self.stimuli[stimulus]['signal'].time.T,
+        entry = self.stimuli[_find_stimulus_id(stimulus, self.stimuli)]
+        sd.play(entry['signal'].time.T,
                 samplerate=self.sampling_rate, loop=self.loop)
 
     def stop(self, stimulus: str | None = None) -> None:
@@ -228,9 +236,15 @@ class OSCHandler(StimuliHandler):
         ----------
         stimulus : str
             The name of the stimulus as defined under ``OSCHandler.stimuli``
-            in the stimuli configuration.
+            in the stimuli configuration. An id that is not defined there is
+            looked up as text too (``1`` finds ``"1"``).
+
+        Raises
+        ------
+        KeyError
+            If the stimulus is not defined.
         """
-        entry = self.stimuli[stimulus]
+        entry = self.stimuli[_find_stimulus_id(stimulus, self.stimuli)]
         self._send(entry["address"], entry.get("args", []))
 
     def stop(self, stimulus: str | None = None) -> None:

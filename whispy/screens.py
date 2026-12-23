@@ -39,7 +39,7 @@ def _block(config: Dict[str, Any], key: str, name: str) -> Dict[str, Any]:
 
 def _plain(value: Any) -> Any:
     """Turn a NumPy scalar into the matching Python value."""
-    # the scheduler returns NumPy scalars when it shuffles the conditions
+    # e.g. an `experiment:` that was built in Python from a NumPy array
     if type(value).__module__ == 'numpy' and hasattr(value, 'item'):
         return value.item()
     return value
