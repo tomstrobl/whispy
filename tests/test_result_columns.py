@@ -114,3 +114,34 @@ def test_mushra_result_columns(pump, configs, stub_handler_cls):
         assert row["rating"] == pytest.approx(targets[row["test"]])
         assert isinstance(row["rt"], float)
         assert row["rt"] == pytest.approx(ELAPSED, abs=0.5)
+
+
+def test_mushra_results_before_continue_have_an_empty_rt(
+        pump, configs, stub_handler_cls):
+    """As in the other tests, e.g. for a window that was closed early."""
+    cfg = read_config(str(configs / "drag_and_drop_mushra.yml"))
+    screen = mushra_screens(cfg)[0]
+    n_tests = len(screen["test"])
+    handler = stub_handler_cls(list(cfg["SoundDevice"]))
+    mushra = DragAndDropMUSHRA(screen=screen, stimuli_handler=handler,
+                               drag_and_drop_mushra=cfg, blocking=False)
+    pump()
+    view = mushra.drag_area.view
+    center = view._value_to_center_x(
+        view._values[-1], view._scene.sceneRect().width())
+    drag_tile(view, "1", x=center - view._button_size / 2)
+
+    results = mushra.get_results()
+    assert list(results["test"]) == list(screen["test"])
+    assert results["attribute"].eq(screen["attribute"]).all()
+    assert results["rating"][0] == pytest.approx(view._values[-1])
+    assert results["rt"].isna().all()
+
+    mushra._debug = True  # opens the gate of Continue
+    mushra._on_continue_clicked()
+    results = mushra.get_results(results)  # added to the earlier rows
+    assert len(results) == 2 * n_tests
+    assert results["rt"][:n_tests].isna().all()
+    assert results["rt"][n_tests:].notna().all()
+    mushra._allow_close = True
+    mushra.close()

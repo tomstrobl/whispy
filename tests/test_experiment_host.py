@@ -5,14 +5,20 @@ The full-experiment notebooks open one ``ExperimentHost`` and pass it as
 opening its own — so participants never see the desktop between screens.
 These tests drive that whole chain headlessly.
 """
+import gc
+import weakref
+
 import pytest
+from PyQt6 import sip
+from PyQt6.QtCore import QEvent, QObject, QTimer
+from PyQt6.QtWidgets import QApplication
 
 import whispy
 from whispy.ui import (
     ABX, DragAndDropMUSHRA, ExperimentHost, InfoWindow, NAFC, Questionnaire,
     ScaleTest,
 )
-from whispy.ui.base import resolve_screen
+from whispy.ui.base import ensure_qapplication, resolve_screen
 from whispy.utils import read_config
 
 
@@ -147,3 +153,166 @@ def test_resolve_screen_is_failsafe(pump):
         assert resolve_screen(setting) is not None
     assert resolve_screen("no such monitor") is primary
     assert resolve_screen(99) is primary
+
+
+# --- a second host, e.g. the welcome cell of a notebook run again ------------
+def open_hosts():
+    return [w for w in QApplication.topLevelWidgets()
+            if isinstance(w, ExperimentHost) and w.isVisible()]
+
+
+@pytest.fixture
+def closes(pump):
+    """Close the windows that this test, or one before it, left open."""
+    def close_all():
+        for window in QApplication.topLevelWidgets():
+            if window.isVisible():
+                window._allow_close = True
+                window.close()
+        pump()
+
+    ensure_qapplication()
+    close_all()
+    yield
+    close_all()
+
+
+def abx_trial(host, configs, handler, **kwargs):
+    return ABX(screen={"a": "ref", "b": "proc", "x": "ref", "task": "t"},
+               stimuli_handler=handler, abx_config=str(configs / "abx.yml"),
+               parent=host, **kwargs)
+
+
+def test_the_welcome_cell_run_twice_leaves_no_window(closes, pump):
+    for _ in range(2):
+        host = ExperimentHost()
+        InfoWindow("welcome", parent=host, blocking=False)
+        pump()
+    assert open_hosts() == [host]
+    host.close()
+    pump()
+    assert open_hosts() == []
+
+
+def test_a_new_host_ends_the_unanswered_trial_of_the_earlier_one(
+        closes, configs, stub_handler_cls, pump):
+    first = ExperimentHost()
+    handler = stub_handler_cls(["ref", "proc"])
+    trial = abx_trial(first, configs, handler, blocking=False)
+    trial._on_play_clicked("A")
+    trial._on_answer_clicked("A")
+    trial._on_submit_clicked()  # refused: the hint opens
+    popup = trial._popup
+    assert popup.isVisible() and handler.stops == 0
+
+    second = ExperimentHost()
+    pump()
+    assert open_hosts() == [second]
+    assert handler.stops >= 1
+    assert not trial._key_filter_installed
+    assert not popup.isVisible()
+    assert not trial.released and trial.get_results()["rt"].isna().all()
+
+
+def test_a_new_host_ends_a_run_that_waits_in_the_earlier_one(
+        closes, configs, stub_handler_cls):
+    first = ExperimentHost()
+    handler = stub_handler_cls(["ref", "proc"])
+    opened, late = [], []
+    QTimer.singleShot(50, lambda: opened.append(ExperimentHost()))
+    # a loop that nothing ended fails the test, it does not hang
+    guard = QTimer()
+    guard.setSingleShot(True)
+    guard.timeout.connect(lambda: (late.append(True), first.close()))
+    guard.start(5000)
+    with pytest.raises(whispy.WindowClosedError):
+        whispy.run_abx([{"a": "ref", "b": "proc", "x": "ref", "task": "t"}],
+                       handler, str(configs / "abx.yml"), parent=first)
+    guard.stop()
+    assert not late
+    assert open_hosts() == opened
+
+
+def test_replacing_a_host_does_not_end_the_application(closes, pump):
+    """The new host is open first: Qt ends an application whose last window
+    closes, and the participant would see the desktop."""
+    first = ExperimentHost()
+    pump()
+    app = QApplication.instance()
+    opened, hosts_at_close, steps = [], [], []
+
+    class Watch(QObject):
+        def eventFilter(self, obj, event):
+            if (event.type() == QEvent.Type.Close
+                    and isinstance(obj, ExperimentHost)):
+                hosts_at_close.append(len(open_hosts()))
+            return False
+
+    def close_the_second():
+        steps.append("still running")
+        opened[0].close()
+
+    watch = Watch()
+    app.installEventFilter(watch)
+    QTimer.singleShot(0, lambda: opened.append(ExperimentHost()))
+    QTimer.singleShot(100, close_the_second)
+    guard = QTimer()
+    guard.setSingleShot(True)
+    guard.timeout.connect(lambda: (steps.append("guard"), app.quit()))
+    guard.start(5000)
+    try:
+        app.exec()
+    finally:
+        guard.stop()
+        app.removeEventFilter(watch)
+    assert not first.isVisible()
+    assert hosts_at_close == [2, 1]
+    # the last window did end it, so the check above can fail
+    assert steps == ["still running"]
+
+
+@pytest.mark.parametrize("end", ["closed", "collected", "deleted by Qt"])
+def test_a_new_host_opens_after_an_earlier_one_is_gone(closes, pump, end):
+    first = ExperimentHost()
+    pump()
+    if end == "closed":
+        first.close()
+    elif end == "deleted by Qt":
+        sip.delete(first)
+    else:
+        gone = weakref.ref(first)
+        del first
+        gc.collect()
+        assert gone() is None  # nothing kept it, or its sounds, alive
+    pump()
+    second = ExperimentHost()
+    pump()
+    assert open_hosts() == [second]
+
+
+def test_replacing_hosts_survives_a_garbage_collection_at_a_focus_change(
+        closes, pump):
+    """A window freed while the focus moves away from it crashes Python."""
+    class Collect(QObject):
+        def eventFilter(self, obj, event):
+            if event.type() in (
+                    QEvent.Type.FocusIn, QEvent.Type.FocusOut,
+                    QEvent.Type.FocusAboutToChange,
+                    QEvent.Type.WindowActivate,
+                    QEvent.Type.WindowDeactivate):
+                gc.collect()
+            return False
+
+    app = QApplication.instance()
+    collect = Collect()
+    app.installEventFilter(collect)
+    gc.freeze()  # look only at the objects made from here on: much faster
+    try:
+        for _ in range(12):  # more than are kept in _recently_closed
+            host = ExperimentHost()
+            InfoWindow("welcome", parent=host, blocking=False)
+            pump()
+        assert open_hosts() == [host]
+    finally:
+        gc.unfreeze()
+        app.removeEventFilter(collect)

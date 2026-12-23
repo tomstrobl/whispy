@@ -138,6 +138,9 @@ def test_nafc_enter_submits_only_through_the_gates(host, press, make_nafc):
     press(Key.Key_1, host)
     press(Key.Key_3, host)
     press(Key.Key_2, host)
+    press(Key.Key_Return, host)  # the hint is still open: Enter closes it
+    assert nafc._rt is None and not hint_is_open(nafc)
+
     stops = handler.stops
     press(Key.Key_Return, host)
 
@@ -284,6 +287,9 @@ def test_abx_enter_submits_only_through_the_gates(host, press, make_abx):
 
     press(Key.Key_B, host)
     press(Key.Key_X, host)
+    press(Key.Key_Return, host)  # the hint is still open: Enter closes it
+    assert abx._rt is None and not hint_is_open(abx)
+
     stops = handler.stops
     press(Key.Key_Return, host)
 
@@ -401,8 +407,12 @@ def test_scale_test_enter_submits_only_through_the_gates(host, press,
     assert scale._rt is None and hint_is_open(scale)
 
     press(Key.Key_Space, host)
+    press(Key.Key_Enter, host)  # closes the hint
+    assert scale._rt is None and not hint_is_open(scale)
     press(Key.Key_Enter, host)  # heard, but no scale answered
-    assert scale._rt is None and scale._key_filter_installed
+    assert scale._rt is None and hint_is_open(scale)
+    assert scale._key_filter_installed
+    press(Key.Key_Enter, host)
 
     answer_every_scale(scale)
     stops = handler.stops

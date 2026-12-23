@@ -126,6 +126,34 @@ def test_without_parent_one_window_is_opened_and_closed(
     assert len(results) == len(screens)
 
 
+def test_without_parent_the_open_host_of_the_notebook_stays_open(
+        abx, participant, opened_hosts, host, pump):
+    path, handler, screens = abx
+    whispy.run_abx(screens, handler, path)
+    pump()
+    assert not opened_hosts[0].isVisible()
+    assert host.isVisible()  # the thank-you cell still shows its screen there
+
+    # it is still the one that a second welcome cell replaces
+    second = ExperimentHost()
+    pump()
+    assert not host.isVisible()
+    second.close()
+
+
+def test_a_host_opened_during_a_run_does_not_close_the_window_of_the_run(
+        abx, participant, opened_hosts, pump):
+    path, handler, screens = abx
+    others = []
+    results = whispy.run_abx(
+        screens, handler, path,
+        after_trial=lambda _: others.append(ExperimentHost()))
+    pump()
+    assert len(results) == len(screens)
+    assert [h.isVisible() for h in others] == [False] * 3 + [True]
+    others[-1].close()
+
+
 def test_with_parent_the_window_is_used_and_stays_open(
         abx, participant, opened_hosts, host, pump):
     path, handler, screens = abx

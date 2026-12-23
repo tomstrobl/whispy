@@ -8,8 +8,9 @@ import weakref
 
 import pytest
 from conftest import CONFIGS, StubHandler
-from PyQt6.QtGui import QColor, QPalette
-from PyQt6.QtWidgets import QApplication
+from PyQt6.QtCore import QEvent, QObject, Qt
+from PyQt6.QtGui import QColor, QKeyEvent, QPalette
+from PyQt6.QtWidgets import QApplication, QLineEdit, QPlainTextEdit
 
 import whispy
 from whispy.ui import (
@@ -163,3 +164,200 @@ def test_a_popup_has_one_background_color_up_to_its_edges(pump):
              for x in (0, right // 2, right) for y in (0, 1, bottom - 1, bottom)}
     assert edges == {
         QColor(load_design()["window_background_color"]).name()}
+
+
+# --- Enter ------------------------------------------------------------------
+ENTER_IS_SUBMIT = ("abx", "nafc", "scale")  # they have a key filter for it
+
+
+@pytest.fixture
+def key(pump):
+    """Send one real key press through the application."""
+    def _key(key, target, auto_repeat=False, text=""):
+        QApplication.sendEvent(target, QKeyEvent(
+            QEvent.Type.KeyPress, key, Qt.KeyboardModifier.NoModifier, text,
+            auto_repeat))
+        pump()
+
+    return _key
+
+
+def receivers(ui):
+    """Everything that Qt can send a key to while the popup is open."""
+    popup, window = ui._popup, ui._host
+    return {
+        "popup": popup, "popup button": popup.continue_button,
+        "popup native window": popup.windowHandle(),
+        "test window": window, "test native window": window.windowHandle()}
+
+
+@pytest.mark.parametrize("enter", [Qt.Key.Key_Return, Qt.Key.Key_Enter])
+@pytest.mark.parametrize("receiver", [
+    "popup", "popup button", "popup native window"])
+def test_enter_in_the_popup_closes_it(refused, key, receiver, enter):
+    ui, press = refused
+    key(enter, receivers(ui)[receiver])
+    assert open_popups() == []
+    assert QApplication.activeWindow() is ui._host  # it gets the next key
+    assert not ui.released
+    press()  # and it opens again
+    assert open_popups() == [ui._popup]
+
+
+@pytest.mark.parametrize("name", ENTER_IS_SUBMIT)
+@pytest.mark.parametrize("receiver", [
+    "popup", "popup native window", "test window", "test native window"])
+def test_enter_closes_the_popup_and_the_next_enter_submits(
+        host, key, name, receiver):
+    ui = UIS[name][0](host)
+    UIS[name][1](ui)
+    submits = []
+    original = ui._on_submit_clicked
+    ui._on_submit_clicked = lambda: (submits.append(True), original())
+
+    for _ in range(3):
+        key(Qt.Key.Key_Return, receivers(ui)[receiver])
+        assert open_popups() == [] and submits == []
+        key(Qt.Key.Key_Return, host)
+        assert open_popups() == [ui._popup] and submits == [True]
+        submits.clear()
+
+    key(Qt.Key.Key_Return, receivers(ui)[receiver])
+    ui._debug = True  # the gate is open now
+    key(Qt.Key.Key_Return, host)
+    assert ui.released and open_popups() == []
+
+
+@pytest.mark.parametrize("name", ENTER_IS_SUBMIT)
+def test_a_held_enter_is_one_press(host, key, name):
+    ui = UIS[name][0](host)
+    UIS[name][1](ui)
+    ui._close_popup()
+
+    def hold():
+        key(Qt.Key.Key_Return, QApplication.activeWindow() or host)
+        after_press = open_popups()
+        for target in (host, host.windowHandle(), ui._popup,
+                       ui._popup.continue_button) * 3:
+            key(Qt.Key.Key_Return, target, auto_repeat=True)
+            assert open_popups() == after_press
+        assert not ui.released
+
+    hold()  # opens the hint and does not close it
+    assert open_popups() == [ui._popup]
+    ui._debug = True  # from here a submit would end the trial
+    hold()  # closes the hint and does not submit
+    assert open_popups() == []
+    key(Qt.Key.Key_Return, host)
+    assert ui.released
+
+
+def test_the_other_keys_of_a_trial_work_while_the_popup_is_open(host, key):
+    keys = {"abx": [Qt.Key.Key_A, Qt.Key.Key_2, Qt.Key.Key_X],
+            "nafc": [Qt.Key.Key_1, Qt.Key.Key_2, Qt.Key.Key_3],
+            "scale": [Qt.Key.Key_Space, Qt.Key.Key_P],
+            "mushra": [Qt.Key.Key_R]}
+    for name, trial_keys in keys.items():
+        ui = UIS[name][0](host)
+        UIS[name][1](ui)
+        popup = ui._popup
+        plays = ui.stimuli_handler.plays
+        for target in (popup, popup.windowHandle(), host):
+            for trial_key in trial_keys:
+                before = len(plays)
+                key(trial_key, target)
+                assert len(plays) == before + 1
+        assert open_popups() == [popup]
+        ui.unblock()
+
+    abx = UIS["abx"][0](host)
+    UIS["abx"][1](abx)
+    key(Qt.Key.Key_Right, abx._popup)
+    assert abx._selected_answer == "B" and open_popups() == [abx._popup]
+
+
+def test_enter_in_a_text_field_stays_with_the_field(host, key):
+    """The popup is open, but the participant types in the window below it."""
+    ui = UIS["questionnaire"][0](host)
+    UIS["questionnaire"][1](ui)
+    popup = ui._popup
+    field = QPlainTextEdit(host.centralWidget())
+    key(Qt.Key.Key_A, field, text="a")
+    key(Qt.Key.Key_Return, field, text="\r")
+    assert field.toPlainText() == "a\n" and open_popups() == [popup]
+
+    # an Enter that closes the popup and is held types nothing in the field
+    key(Qt.Key.Key_Return, popup, text="\r")
+    for _ in range(3):
+        key(Qt.Key.Key_Return, field, auto_repeat=True, text="\r")
+    assert field.toPlainText() == "a\n" and open_popups() == []
+    key(Qt.Key.Key_Return, field, text="\r")
+    key(Qt.Key.Key_Return, field, auto_repeat=True, text="\r")
+    assert field.toPlainText() == "a\n\n\n"
+
+
+def test_a_held_enter_does_not_open_the_id_hint_again(host, key):
+    ui = UIS["participant_id"][0](host)
+    last = host.findChildren(QLineEdit)[-1]
+    key(Qt.Key.Key_Return, last)
+    popup = ui._popup
+    assert open_popups() == [popup]
+    key(Qt.Key.Key_Return, popup, auto_repeat=True)
+    assert open_popups() == [popup]
+    key(Qt.Key.Key_Return, popup)
+    key(Qt.Key.Key_Return, last, auto_repeat=True)
+    assert open_popups() == []
+    key(Qt.Key.Key_Return, last)
+    assert open_popups() == [ui._popup]
+
+
+def test_a_closed_popup_no_longer_gets_the_keys(refused, key, monkeypatch):
+    seen = []
+    original = InfoWindow.eventFilter
+
+    def spy(popup, obj, event):
+        if event.type() == QEvent.Type.KeyPress:
+            seen.append(popup)
+        return original(popup, obj, event)
+
+    monkeypatch.setattr(InfoWindow, "eventFilter", spy)
+    ui, press = refused
+    ui._popup.continue_button.click()
+    key(Qt.Key.Key_F5, ui._host)
+    assert seen == []
+    press()
+    key(Qt.Key.Key_Return, ui._popup)
+    key(Qt.Key.Key_F5, ui._host)  # ends the wait for auto-repeats
+    assert seen  # the spy works
+    seen.clear()
+    key(Qt.Key.Key_F5, ui._host)
+    assert seen == []
+
+
+def test_enter_survives_a_garbage_collection_at_a_focus_change(refused, key):
+    """The popup can be the receiver of the key event that closes it."""
+    focus_events = (
+        QEvent.Type.FocusIn, QEvent.Type.FocusOut,
+        QEvent.Type.FocusAboutToChange, QEvent.Type.WindowActivate,
+        QEvent.Type.WindowDeactivate, QEvent.Type.KeyPress)
+
+    class Collect(QObject):
+        def eventFilter(self, obj, event):
+            if event.type() in focus_events:
+                gc.collect()
+            return False
+
+    ui, press = refused
+    app = QApplication.instance()
+    collect = Collect()
+    app.installEventFilter(collect)
+    gc.freeze()  # look only at the objects made from here on: much faster
+    try:
+        for _ in range(12):  # more than are kept in _recently_closed
+            key(Qt.Key.Key_Return, ui._popup.continue_button)
+            assert open_popups() == []
+            press()
+            assert len(open_popups()) == 1
+    finally:
+        gc.unfreeze()
+        app.removeEventFilter(collect)

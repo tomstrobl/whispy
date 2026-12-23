@@ -391,6 +391,11 @@ class _BaseUIWindow(QMainWindow):
     blocking event-loop handling, and guarded close behavior.
     """
 
+    # Whether Enter is Submit everywhere in this UI, through its key filter.
+    # Then Enter also closes the open popup when it goes to the test window,
+    # see `InfoWindow.eventFilter()`.
+    _enter_submits = False
+
     def __init__(
         self,
         *,
@@ -721,7 +726,8 @@ class _BaseUIWindow(QMainWindow):
 
         A screen has one popup at most: the same text again brings the open
         popup to the front, another text replaces it. It closes when the
-        trial ends, so it never covers the next screen.
+        trial ends, so it never covers the next screen, and Enter closes it
+        like its Continue button. All other keys still go to the trial.
         """
         from .info_window import InfoWindow  # it imports this module
 
@@ -735,6 +741,8 @@ class _BaseUIWindow(QMainWindow):
         self._popup = InfoWindow(
             info_text=info_text, fontsize=fontsize, fontcolor=fontcolor,
             blocking=False, screen_of=self)
+        # Installed after the filter of the trial, so it gets the keys first.
+        QApplication.instance().installEventFilter(self._popup)
 
     def _close_popup(self) -> None:
         """Close the popup of this window, if it is open."""

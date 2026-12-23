@@ -202,6 +202,9 @@ normally change is the path to your sounds in the setup cell (section 8).**
 | Staircase N-AFC | `1`-`9` play and choose an interval (the last one played is the answer), `Enter` submits |
 | Scale testing | `Space` or `P` plays, `Enter` submits; the ratings need the mouse |
 
+If a screen is not complete, Submit opens a small window that says what is missing.
+`Enter` or its Continue button closes this window, and the other keys of the test keep working while it is open.
+
 **Good to know when you plan a test:**
 
 - **Random order.** MUSHRA and scale testing use a new random order in every run.
@@ -388,6 +391,7 @@ desktop, not even for a split second between two screens. If the test cell
 fails, the window closes by itself. If another cell fails, close the window by
 running `host.close()` in a new cell.
 If you interrupt a cell that shows a screen (the stop button of the notebook), the window closes by itself in every cell; to go on, start again from the top of the notebook.
+If you run the welcome cell again while the window is open, a new window opens and the earlier one closes by itself.
 
 **Checklist per participant:**
 

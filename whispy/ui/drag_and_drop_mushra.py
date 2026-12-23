@@ -110,6 +110,7 @@ class DragAndDropMUSHRA(_BaseUIWindow):
 
         self.screen = screen
         self._key_filter_installed = False
+        self._rt: Optional[float] = None
 
         self.stimuli_handler: StimuliHandler = stimuli_handler
 
@@ -368,7 +369,8 @@ class DragAndDropMUSHRA(_BaseUIWindow):
         ``progress``) with a ``test`` (stimulus id) and a ``rating`` column;
         ratings are decoded from tile position back into the attribute's
         value scale. Pass the running DataFrame back in to accumulate results
-        across screens.
+        across screens. ``rt`` holds the seconds from the screen being shown
+        to Continue, and is empty before Continue.
         """
         # ratings coded by the names of the GUI tiles: tile "1" shows
         # screen["test"][0], tile "2" screen["test"][1], ... Read them by tile
