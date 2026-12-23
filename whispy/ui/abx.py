@@ -25,7 +25,6 @@ from whispy.utils import load_design, read_config
 from whispy.utils._markdown import format_markdown
 
 from .base import _BaseUIWindow, build_progress_widget, require_stimuli_handler
-from .info_window import InfoWindow
 
 # Directory containing this file. Required for default configs
 FILEPATH = os.path.dirname(os.path.abspath(__file__))
@@ -129,7 +128,6 @@ class ABX(_BaseUIWindow):
         # timer that reverts it to normal once the stimulus finishes.
         self._playing_label: Optional[str] = None
         self._play_timer: Optional[QTimer] = None
-        self._listen_info_window: Optional[InfoWindow] = None
         # Whether this instance has an app-level key event filter installed.
         self._key_filter_installed = False
 
@@ -549,12 +547,10 @@ class ABX(_BaseUIWindow):
 
     def _show_listen_hint(self) -> None:
         """Pop up a non-blocking reminder to listen to every interval first."""
-        self._listen_info_window = InfoWindow(
+        self._show_popup(
             info_text="You have to listen to A, B and X at least once.",
             fontsize=self._task_fontsize,
             fontcolor=self._fontcolor,
-            blocking=False,
-            screen_of=self,
         )
 
     # --------------------------------------------------------------- keyboard

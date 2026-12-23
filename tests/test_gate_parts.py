@@ -73,7 +73,7 @@ def test_abx_does_not_submit_with_one_interval_unheard(make_abx, pump,
     assert abx._rt is None
     assert abx._key_filter_installed  # unblock() was not called
     assert handler.stops == stops
-    assert is_open(abx._listen_info_window)
+    assert is_open(abx._popup)
 
 
 def test_abx_submits_once_every_interval_is_heard(make_abx, pump):
@@ -87,7 +87,7 @@ def test_abx_submits_once_every_interval_is_heard(make_abx, pump):
 
     assert abx._rt is not None
     assert not abx._key_filter_installed
-    assert abx._listen_info_window is None
+    assert abx._popup is None
 
 
 # ---------------------------------------------------------------- ScaleTest
@@ -122,7 +122,7 @@ def assert_scale_still_open(scale, handler, stops):
     assert scale._key_filter_installed  # unblock() was not called
     assert handler.stops == stops
     assert not scale._submit_button.isEnabled()
-    assert is_open(scale._hint_info_window)
+    assert is_open(scale._popup)
 
 
 def test_scale_test_does_not_submit_without_the_stimulus_played(make_scale,
@@ -163,7 +163,7 @@ def test_scale_test_submits_once_heard_and_answered(make_scale, pump):
 
     assert scale._rt is not None
     assert not scale._key_filter_installed
-    assert scale._hint_info_window is None
+    assert scale._popup is None
 
 
 # ------------------------------------------------------------------- MUSHRA
@@ -219,7 +219,7 @@ def test_mushra_does_not_continue_with_one_tile_unheard(make_mushra, pump,
     assert getattr(mushra, "_rt", None) is None
     assert mushra._key_filter_installed  # unblock() was not called
     assert handler.stops == stops
-    assert is_open(mushra._continue_info_window)
+    assert is_open(mushra._popup)
 
 
 MUSHRA_TEST_TILES = [name for name in MUSHRA_TILES if name != "R"]
@@ -229,8 +229,8 @@ def assert_mushra_still_open(mushra, handler, stops, hint):
     assert getattr(mushra, "_rt", None) is None
     assert mushra._key_filter_installed  # unblock() was not called
     assert handler.stops == stops
-    assert is_open(mushra._continue_info_window)
-    assert hint in mushra._continue_info_window._formatted_text
+    assert is_open(mushra._popup)
+    assert hint in mushra._popup._formatted_text
 
 
 def test_mushra_click_moves_tile_onto_the_scale_minimum(make_mushra):
@@ -306,4 +306,4 @@ def test_mushra_continues_once_every_tile_is_heard_and_placed(make_mushra,
 
     assert mushra._rt is not None
     assert not mushra._key_filter_installed
-    assert mushra._continue_info_window is None
+    assert mushra._popup is None

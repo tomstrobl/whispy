@@ -6,7 +6,6 @@ from .base import (
     require_stimuli_handler,
     style_qpushbutton,
 )
-from .info_window import InfoWindow
 from whispy.interfaces import StimuliHandler
 from whispy.utils import load_design, read_config
 from whispy.utils._markdown import format_markdown
@@ -178,8 +177,6 @@ class DragAndDropMUSHRA(_BaseUIWindow):
             drag_and_drop_mushra = dict(drag_and_drop_mushra)
             drag_and_drop_mushra["window_size"] = [window_width, window_height]
 
-        self._continue_info_window: Optional[InfoWindow] = None
-
         container = QWidget()
         container.setStyleSheet(
             f"background-color: {drag_and_drop_mushra['window_background_color']};"
@@ -210,6 +207,7 @@ class DragAndDropMUSHRA(_BaseUIWindow):
         self.drag_area.tileActivated.connect(self._on_tile_activated)
         self.drag_area.tileDeactivated.connect(self._on_tile_deactivated)
         self.drag_area.stopClicked.connect(self._on_stop_clicked)
+        self.drag_area.infoClicked.connect(self._on_info_clicked)
         self.drag_area.referenceClicked.connect(self._on_reference_clicked)
 
         if parent is None:
@@ -264,6 +262,14 @@ class DragAndDropMUSHRA(_BaseUIWindow):
                 print(f"stop failed for {stimulus_name!r}: {exc}")
         if self._debug:
             print(f"deactivated: {tile_name}, stopped: {stimulus_name}")
+
+    def _on_info_clicked(self) -> None:
+        """Show the description of the rated attribute."""
+        self._show_popup(
+            self.drag_area._description,
+            fontsize=self.drag_area._fontsize,
+            fontcolor=self.drag_area._fontcolor,
+        )
 
     def _on_stop_clicked(self) -> None:
         if self._debug:
@@ -346,12 +352,10 @@ class DragAndDropMUSHRA(_BaseUIWindow):
             info_text = "You have to listen to each sound at least once."
         else:
             info_text = "You have to drag each sound onto the scale."
-        self._continue_info_window = InfoWindow(
+        self._show_popup(
             info_text=info_text,
             fontsize=self.drag_area._fontsize,
             fontcolor=self.drag_area._fontcolor,
-            blocking=False,
-            screen_of=self,
         )
 
     def get_results(
@@ -398,6 +402,7 @@ class _MainWindow(QWidget):
     tileActivated = pyqtSignal(str)
     tileDeactivated = pyqtSignal(str)
     stopClicked = pyqtSignal()
+    infoClicked = pyqtSignal()
     continueClicked = pyqtSignal()
     referenceClicked = pyqtSignal()
 
@@ -443,7 +448,6 @@ class _MainWindow(QWidget):
         self._description = description
         self._fontsize = max(1, int(fontsize))
         self._fontcolor = fontcolor
-        self._info_window: Optional[InfoWindow] = None
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
@@ -570,13 +574,7 @@ class _MainWindow(QWidget):
         self.view.tileDeactivated.connect(self.tileDeactivated)
 
     def _on_info_button_clicked(self) -> None:
-        self._info_window = InfoWindow(
-            info_text=self._description,
-            fontsize=self._fontsize,
-            fontcolor=self._fontcolor,
-            blocking=False,
-            screen_of=self,
-        )
+        self.infoClicked.emit()
 
     def _on_stop_button_clicked(self) -> None:
         self.view.deactivate_active_button()

@@ -76,8 +76,8 @@ def click_twin(make):
     return twin, handler
 
 
-def hint_is_open(ui, name="_listen_info_window"):
-    window = getattr(ui, name)
+def hint_is_open(ui):
+    window = ui._popup
     return window is not None and window.isVisible()
 
 
@@ -398,7 +398,7 @@ def test_scale_test_enter_submits_only_through_the_gates(host, press,
     scale, handler = make_scale(parent=host)
 
     press(Key.Key_Return, host)  # not heard: the hint opens
-    assert scale._rt is None and hint_is_open(scale, "_hint_info_window")
+    assert scale._rt is None and hint_is_open(scale)
 
     press(Key.Key_Space, host)
     press(Key.Key_Enter, host)  # heard, but no scale answered

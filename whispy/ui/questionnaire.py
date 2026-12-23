@@ -31,7 +31,6 @@ from whispy.utils.config_checks import (
     questionnaire_problems, raise_problems)
 
 from .base import _BaseUIWindow, style_qpushbutton
-from .info_window import InfoWindow
 
 # Directory containing this file.
 # Required for loading the default questionnaire config.
@@ -87,8 +86,6 @@ class Questionnaire(_BaseUIWindow):
         self._questionnaire_cfg = cfg.get("questionnaire", [])
         if not isinstance(self._questionnaire_cfg, list):
             raise ValueError("The 'questionnaire' key must be a list.")
-
-        self._continue_info_window: Optional[InfoWindow] = None
 
         if parent is None:
             self.setWindowTitle("")
@@ -157,15 +154,13 @@ class Questionnaire(_BaseUIWindow):
             preview = "\n".join(f"- {label}" for label in missing[:8])
             if len(missing) > 8:
                 preview += f"\n- ... and {len(missing) - 8} more"
-            self._continue_info_window = InfoWindow(
+            self._show_popup(
                 info_text=(
                     "Please answer all required questions before continuing.\n"
                     f"Missing answers:\n{preview}"
                 ),
                 fontsize=font_size,
                 fontcolor=font_color,
-                blocking=False,
-                screen_of=self,
             )
             return
 

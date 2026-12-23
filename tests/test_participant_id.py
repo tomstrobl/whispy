@@ -24,9 +24,9 @@ def make_window(pump):
 
     yield _make
     for window in built:
-        if window._info_window is not None:
-            window._info_window._allow_close = True
-            window._info_window.close()
+        if window._popup is not None:
+            window._popup._allow_close = True
+            window._popup.close()
         window.close()
 
 
@@ -49,7 +49,7 @@ def test_four_valid_answers_give_the_id(make_window):
     answer(window, "H", "P", "o", "1")
     assert window.get_id() == "HPo1"
     assert window.released
-    assert window._info_window is None
+    assert window._popup is None
 
 
 def test_the_answers_are_stripped_and_a_letter_may_be_an_umlaut(make_window):
@@ -70,14 +70,14 @@ def test_a_wrong_answer_gives_no_id_and_shows_the_hint(make_window, texts):
     answer(window, *texts)
     assert window.get_id() is None
     assert not window.released
-    assert window._info_window is not None
-    assert MESSAGE in window._info_window._formatted_text
+    assert window._popup is not None
+    assert MESSAGE in window._popup._formatted_text
 
 
 def test_the_hint_opens_on_the_window_screen(make_window):
     window = make_window()
     answer(window, "", "", "", "")
-    assert window._info_window._screen_of is window
+    assert window._popup._screen_of is window
 
 
 def test_a_second_try_with_valid_answers_gives_the_id(make_window):
@@ -119,7 +119,7 @@ def test_without_fields_there_is_one_field_with_the_overall_pattern(make_window)
     assert len(window._inputs) == 1
     answer(window, "P12")
     assert window.get_id() is None
-    assert "Use P and three digits." in window._info_window._formatted_text
+    assert "Use P and three digits." in window._popup._formatted_text
     answer(window, "P123")
     assert window.get_id() == "P123"
 

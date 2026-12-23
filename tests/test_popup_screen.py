@@ -78,7 +78,7 @@ _SCRIPT = textwrap.dedent("""
     pump()
     nafc._selected = 0
     nafc._on_submit_clicked()
-    out["nafc"] = where(nafc._listen_info_window, host)
+    out["nafc"] = where(nafc._popup, host)
     nafc.unblock()
     host.close()
 
@@ -90,7 +90,7 @@ _SCRIPT = textwrap.dedent("""
     pump()
     abx._on_answer_clicked("A")
     abx._on_submit_clicked()
-    out["abx"] = where(abx._listen_info_window, host)
+    out["abx"] = where(abx._popup, host)
     abx.unblock()
     host.close()
 
@@ -101,7 +101,7 @@ _SCRIPT = textwrap.dedent("""
                       scale_test_config=cfg, blocking=False, parent=host)
     pump()
     scale._on_submit_clicked()
-    out["scale"] = where(scale._hint_info_window, host)
+    out["scale"] = where(scale._popup, host)
     scale.unblock()
     host.close()
 
@@ -114,9 +114,9 @@ _SCRIPT = textwrap.dedent("""
                                parent=host)
     pump()
     mushra._on_continue_clicked()
-    out["mushra_gate"] = where(mushra._continue_info_window, host)
+    out["mushra_gate"] = where(mushra._popup, host)
     mushra.drag_area._on_info_button_clicked()
-    out["mushra_info"] = where(mushra.drag_area._info_window, host)
+    out["mushra_info"] = where(mushra._popup, host)
     mushra.unblock()
     host.close()
 
@@ -126,7 +126,7 @@ _SCRIPT = textwrap.dedent("""
         blocking=False, parent=host)
     pump()
     questionnaire._on_continue_clicked()
-    out["questionnaire"] = where(questionnaire._continue_info_window, host)
+    out["questionnaire"] = where(questionnaire._popup, host)
     questionnaire.unblock()
     host.close()
     pump()

@@ -25,7 +25,6 @@ from whispy.utils import load_design, read_config
 from whispy.utils._markdown import format_markdown
 
 from .base import _BaseUIWindow, build_progress_widget, require_stimuli_handler
-from .info_window import InfoWindow
 
 # Directory containing this file. Required for default configs
 FILEPATH = os.path.dirname(os.path.abspath(__file__))
@@ -144,7 +143,6 @@ class NAFC(_BaseUIWindow):
         self._autoplay_timer = QTimer(self)
         self._autoplay_timer.setSingleShot(True)
         self._autoplay_timer.timeout.connect(self._on_autoplay_timeout)
-        self._listen_info_window: Optional[InfoWindow] = None
         # Whether this instance has an app-level key event filter installed.
         # Tracked so it is installed/removed exactly once per trial (see
         # ``_install_key_handling`` / ``_remove_key_handling``).
@@ -551,12 +549,10 @@ class NAFC(_BaseUIWindow):
 
     def _show_listen_hint(self) -> None:
         """Pop up a non-blocking reminder to listen to every interval first."""
-        self._listen_info_window = InfoWindow(
+        self._show_popup(
             info_text="You have to listen to each interval at least once.",
             fontsize=self._task_fontsize,
             fontcolor=self._fontcolor,
-            blocking=False,
-            screen_of=self,
         )
 
     # --------------------------------------------------------------- keyboard

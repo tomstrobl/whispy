@@ -61,7 +61,7 @@ def make_questionnaire(pump):
 
     yield _make
     for q in made:
-        hint = q._continue_info_window
+        hint = q._popup
         if hint is not None:
             hint._allow_close = True
             hint.close()
@@ -87,7 +87,7 @@ def _submit(q, pump):
 
 
 def _hint_is_open(q):
-    hint = q._continue_info_window
+    hint = q._popup
     return hint is not None and hint.isVisible()
 
 

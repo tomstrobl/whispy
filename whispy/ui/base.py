@@ -4,6 +4,7 @@ import sys
 import os
 import signal
 import threading
+from collections import deque
 from typing import Any, Optional
 
 from PyQt6.QtCore import QEventLoop, QPoint, Qt, QTimer
@@ -375,6 +376,13 @@ class _InterruptGuard:
             self._loop.quit()
 
 
+# The windows that were closed last. A closed window is still the active one for
+# Qt until another gets the focus, and Qt then sends events to both. If Python
+# freed the closed one in the middle of that (a key filter runs Python code, so
+# the garbage collector can start there), the process would crash.
+_recently_closed: deque[QMainWindow] = deque(maxlen=8)
+
+
 class _BaseUIWindow(QMainWindow):
     """Shared Qt host-window lifecycle for Whispy UI classes.
 
@@ -406,6 +414,8 @@ class _BaseUIWindow(QMainWindow):
         self._shown_ui: Optional["_BaseUIWindow"] = None
         if self._host is not self:
             self._host._shown_ui = self
+        # the small window with a hint or a description, see `_show_popup()`
+        self._popup: Optional["_BaseUIWindow"] = None
         self._blocking = bool(blocking)
         self._debug = bool(debug)
         self._allow_close = bool(debug)
@@ -704,6 +714,33 @@ class _BaseUIWindow(QMainWindow):
         run more than once.
         """
         self._stop_stimuli_playback()
+        self._close_popup()
+
+    def _show_popup(self, info_text: str, *, fontsize: int, fontcolor: str) -> None:
+        """Show a small non-blocking window over this one.
+
+        A screen has one popup at most: the same text again brings the open
+        popup to the front, another text replaces it. It closes when the
+        trial ends, so it never covers the next screen.
+        """
+        from .info_window import InfoWindow  # it imports this module
+
+        popup = self._popup
+        if (popup is not None and popup.isVisible()
+                and popup._info_text == info_text):
+            popup.raise_()
+            popup.activateWindow()
+            return
+        self._close_popup()
+        self._popup = InfoWindow(
+            info_text=info_text, fontsize=fontsize, fontcolor=fontcolor,
+            blocking=False, screen_of=self)
+
+    def _close_popup(self) -> None:
+        """Close the popup of this window, if it is open."""
+        popup, self._popup = self._popup, None
+        if popup is not None and popup.isVisible():
+            popup.close()
 
     def _end_shown_ui(self) -> None:
         """End the UI that still waits for its answer in this window.
@@ -787,6 +824,8 @@ class _BaseUIWindow(QMainWindow):
             event.ignore()
             return
 
+        if self not in _recently_closed:
+            _recently_closed.append(self)
         self._end_trial()
         self._end_shown_ui()
         if self._active_child_loop is not None and self._active_child_loop.isRunning():

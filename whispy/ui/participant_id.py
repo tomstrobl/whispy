@@ -21,7 +21,6 @@ from whispy.utils.config_checks import (
     DESIGN_FILE, design_problems, participant_id_problems, raise_problems)
 
 from .base import _BaseUIWindow, style_qpushbutton
-from .info_window import InfoWindow
 
 # Directory containing this file.
 # Required for loading the default participant_id config.
@@ -82,7 +81,6 @@ class ParticipantID(_BaseUIWindow):
         self._screen_setting = self._ui_cfg.get("screen")
 
         self._participant_id: Optional[str] = None
-        self._info_window: Optional[InfoWindow] = None
         self._resolve_config()
 
         if parent is None:
@@ -264,12 +262,10 @@ class ParticipantID(_BaseUIWindow):
 
     def _show_invalid_hint(self) -> None:
         """Pop up a non-blocking reminder to enter a valid id."""
-        self._info_window = InfoWindow(
+        self._show_popup(
             info_text=self._invalid_hint,
             fontsize=self._task_fontsize,
             fontcolor=self._fontcolor,
-            blocking=False,
-            screen_of=self,
         )
 
     def get_id(self) -> Optional[str]:

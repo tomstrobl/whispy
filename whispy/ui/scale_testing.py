@@ -29,7 +29,6 @@ from whispy.utils._markdown import format_markdown
 from whispy.utils._question_ids import check_unique_question_ids
 
 from .base import _BaseUIWindow, build_progress_widget, require_stimuli_handler
-from .info_window import InfoWindow
 
 # Directory containing this file. Required for default configs
 FILEPATH = os.path.dirname(os.path.abspath(__file__))
@@ -197,7 +196,6 @@ class ScaleTest(_BaseUIWindow):
         self._sliders: Dict[str, QSlider] = {}
         self._played = False
         self._rt: Optional[float] = None
-        self._hint_info_window: Optional[InfoWindow] = None
         # Whether this instance has an app-level key event filter installed.
         self._key_filter_installed = False
 
@@ -878,12 +876,10 @@ class ScaleTest(_BaseUIWindow):
             text = "You have to listen to the sound at least once."
         else:
             text = "Please answer every scale before submitting."
-        self._hint_info_window = InfoWindow(
+        self._show_popup(
             info_text=text,
             fontsize=self._task_fontsize,
             fontcolor=self._fontcolor,
-            blocking=False,
-            screen_of=self,
         )
 
     # --------------------------------------------------------------- keyboard

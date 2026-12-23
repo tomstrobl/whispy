@@ -124,6 +124,7 @@ class InfoWindow(_BaseUIWindow):
         self._center = center
         self._fontsize = max(1, int(fontsize))
         self._minimum_width = max(1, int(minimum_width))
+        self._info_text = info_text
         self._formatted_text = format_markdown(info_text)
 
         if parent is None:
@@ -210,7 +211,9 @@ class InfoWindow(_BaseUIWindow):
                     width=width, height=height, fullscreen=True,
                     background_color=background_color)
             else:
-                self._show_host_window()
+                # The window can be a few pixels higher than its content; without
+                # a color of its own that part shows the system's window color.
+                self._show_host_window(background_color=background_color)
                 self._center_on_screen()
             # Keep top-level windows alive even if the caller does not store them.
             _orphaned_windows.append(self)
