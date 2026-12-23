@@ -70,7 +70,9 @@ test:
                           # listen + one replay); false = unlimited replays
   autoplay: false         # true = each trial starts by playing all intervals
                           # once in button order (counts as the mandatory first
-                          # listen); a click/keypress interrupts the run-through
+                          # listen); a click/keypress interrupts the run-through.
+                          # `rt` in the results then counts from the end or the
+                          # interruption of the run-through, not from the screen
   autoplay_gap: 0.3       # seconds of silence between autoplayed intervals
 ui:
   # The look (window size, fonts, spacings, ...) lives in configs/design.yml;

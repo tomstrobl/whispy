@@ -412,6 +412,7 @@ In Excel, import it with *Data > From Text/CSV* and do not save over the origina
 
 - `rt` is the time in seconds from the screen being shown to Submit or Continue, so it includes the listening.
   In MUSHRA and scale testing, all rows of one screen have the same value.
+  In a staircase with `test.autoplay: true`, `rt` starts when the automatic run-through ends: after the last sound and its `autoplay_gap`, or at the moment the participant interrupts it with a click or a key.
 - The participant ID is only in the file name, not in a column.
 - **The staircase threshold is not in the file.**
   The notebook prints it and draws it in the plot.

@@ -25,7 +25,7 @@ All of them handle the window in the same way:
 """
 from __future__ import annotations
 
-from typing import Any, Callable, Dict, Iterable, Optional, Union
+from typing import Any, Callable, Dict, Iterable, Optional, Tuple, Union
 
 import pandas
 
@@ -392,7 +392,8 @@ def run_staircase(
         *,
         parent: Any = None,
         after_trial: Optional[Callable[[pandas.DataFrame], Any]] = None,
-        run_trial: Optional[Callable[[Screen, Any], bool]] = None,
+        run_trial: Optional[Callable[
+            [Screen, Any], Union[bool, Tuple[bool, Optional[float]]]]] = None,
         debug: bool = False) -> pandas.DataFrame:
     """Run an adaptive staircase of N-AFC trials in one window.
 
@@ -423,7 +424,9 @@ def run_staircase(
     run_trial : callable, optional
         ``run_trial(screen, parent) -> bool`` shows one trial in the window
         ``parent`` and returns whether the answer was correct. The default
-        shows a :class:`whispy.ui.NAFC` window.
+        shows a :class:`whispy.ui.NAFC` window. It can also return
+        ``(correct, rt)`` with the response time in seconds; without an
+        ``rt`` the staircase measures the time that ``run_trial`` takes.
     debug : bool, optional
         Passed to the windows: ``True`` enables the close button and relaxes
         the checks before submit. The default is ``False``.
@@ -431,7 +434,9 @@ def run_staircase(
     Returns
     -------
     pandas.DataFrame
-        One row per trial, see :meth:`whispy.Staircase.get_results`.
+        One row per trial, see :meth:`whispy.Staircase.get_results`. ``rt``
+        is the one of the N-AFC window, see
+        :meth:`whispy.ui.NAFC.get_results`.
 
     Notes
     -----
@@ -443,12 +448,13 @@ def run_staircase(
     """
     config = read_config(config)
 
-    def show_nafc(screen: Screen, host: Any) -> bool:
+    def show_nafc(screen: Screen, host: Any) -> Tuple[bool, Optional[float]]:
         window = NAFC(
             screen=screen, stimuli_handler=stimuli_handler,
             n_afc_config=config, blocking=True, debug=debug, parent=host)
         _require_released(window, "N-AFC trial")
-        return bool(window.get_results()['correct_bool'].iloc[0])
+        row = window.get_results().iloc[0]
+        return bool(row['correct_bool']), row['rt']
 
     trial = run_trial or show_nafc
     own_host = parent is None
