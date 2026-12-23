@@ -449,7 +449,7 @@ Numbers are never reused. Closed items are struck through; long ones move to `cl
    - **A5. `Staircase.from_config` accepts `levels: [1, ~, 3]`: only `levels[0]` is checked, so a `None` level reaches a trial as a silent target.** [read only] (13)
      `check_stimuli` now reports it, but the builder does not.
    - **A6. `abx_screens` accepts `trial.task: ~` and shows an empty prompt.** [measured] (13)
-   - **A7. In `configs/scale_testing.yml` (lines 50-68 at `6b46e3c`) the comment describes per-stimulus questions as a mapping under `questions:` with a `_default` key, but the code reads a separate `per_stimulus_questions:` mapping with no `_default`.** [read only] (4)
+   - **A7. In `configs/scale_testing.yml` (lines 50-68 at `6b46e3c`) the comment describes per-stimulus questions as a mapping under `questions:` with a `_default` key, but the code reads a separate `per_stimulus_questions:` mapping with no `_default`.** [measured 2026-12-23: every screen shows the one fallback question] (4)
      A researcher who follows the comment gets the fallback "Rate the stimulus" scale with no message.
    - **A8. `values: [-1, -.5, 0, .5, 1]` in `configs/drag_and_drop_mushra.yml` (line 103 at `6b46e3c`) is read by PyYAML as the strings `'-.5'` and `'.5'`.** [measured] (26)
      The UI converts them with `float()`, so the ratings are correct, but code that reads the config values directly gets text. Fix: write `-0.5` and `0.5`.
@@ -477,9 +477,63 @@ Numbers are never reused. Closed items are struck through; long ones move to `cl
    **Group C: docs.**
 
    - **C1. Small mismatches between the docs and the code.** [read only]
-     `docs/USER_MANUAL.md` section 10 shows the timestamp as `20260707-143000`, the code writes `20260707_143000` (2).
+     ~~`docs/USER_MANUAL.md` section 10 shows the timestamp as `20260707-143000`, the code writes `20260707_143000` (2).~~ **DONE** (branch `cleanup`, 2026-12-23)
      `CLAUDE.md` says a hidden question has the answer `None`, but `pandas.DataFrame(rows)` makes it `NaN`; the CSV shows an empty cell either way (30).
      `abx_summary` groups by `section_name`, but the ABX plot labels are `block_name / section_name` when a `block_name` column exists (27).
+
+   One fix per branch.
+   Strike an entry through here when it closes, with the branch and the date.
+
+14. **Found while the user manual was compared with the code, 2026-12-23, branch `cleanup`: 13 entries in 3 groups.**
+   Source: four read-only audits of the whole repository against `docs/USER_MANUAL.md`.
+   The manual now describes the behaviour as it is, so a fix of A1 to A6 also changes the manual.
+   Grades: *reproduced* means that a program in `.claude/backlog/repro/item-14/` shows it; *measured* means that an audit ran it and gave the result; *read only* means that nobody ran it.
+   Run the programs from the repo root as `conda run -n whispy python .claude/backlog/repro/item-14/<file>`: `kernel_interrupt.py` for A1, `checks.py` for A2, A4, A5, A6 and B1.
+
+   **Group A: a participant or a researcher can meet it.**
+
+   - **A1. An interrupt of the notebook kernel does not end a cell that waits for a window: the window stays, the cell stays busy and `host.close()` in the next cell never runs.** [reproduced in a real ipykernel with offscreen Qt; not yet on a real display]
+     Python handles the signal only inside a Qt callback, where the `KeyboardInterrupt` is printed and lost, and the `QEventLoop` in `_BaseUIWindow.wait_until_closed` (`whispy/ui/base.py`) goes on.
+     `whispy/runners.py` and `CLAUDE.md` promise that the window closes; `tests/test_runners.py` raises the exception from the trial and so does not see it. Item 12 A6 also assumes that the interrupt arrives.
+     Fix direction: a `SIGINT` handler or a short Python timer during the wait that quits the loop and raises after `exec()`. Needs a person: one interrupt in VS Code.
+   - **A2. `run_staircase` with a staircase that already has trials goes on without a message: a stopped run continues with the old answers, a finished one shows 0 trials and returns the old rows.** [reproduced: 11 trials shown and 16 rows after a stop in trial 6; 0 shown and 16 rows after a finished run]
+     A re-run of the test cell saves the rows of the last participant as new results; after a finished run the new CSV is empty.
+     Fix direction: start each run from the initial state, or refuse a used staircase with an error that says what to do.
+   - **A3. The consent form offers "No (abort the listening experiment)", but no full experiment reads the answer: the test starts.** [measured with a simulated participant: 16 ABX trials after a "No"]
+     Where: the consent cell of the four full experiments and `configs/questionnaires/questionnaire_consent.yml`.
+     Fix direction: a config key that names the answer that ends the session, with a closing screen. The owner decides how the session ends.
+   - **A4. A sound that cannot be played gives no message at all: the participant hears silence, can submit, and a normal row is saved.** [reproduced for ABX with a failing `sounddevice.play`]
+     The errors are swallowed on purpose so that a participant is never blocked, but only `debug=True` prints them. A WAV with more channels than the device also passes `check_stimuli`.
+     Fix direction: print or log each failed play, and test the output device against the sampling rate and channels in the setup cell.
+   - **A5. A MUSHRA section whose `attribute:` is not under `attributes:` passes the pre-flight check and `mushra_screens`, and stops with a bare `KeyError` at that screen, after welcome and consent.** [reproduced]
+     Fix direction: check it in `mushra_screens`, with an error that names the section and the known attributes.
+   - **A6. The participant id window accepts letters such as Ö, but `_sanitize` in `whispy/utils/results.py` drops them: `ÖPo1` and `ÜPo1` both save as `abx_Po1_...`.** [reproduced; no file is overwritten]
+     Fix direction: keep Unicode letters in the file name, or write them as ASCII (Oe, Ue).
+   - **A7. `welcome.yml` and `thanks.yml` are read only after the window is open, so a mistake in them leaves an empty fullscreen window.** [measured with `mesage:` in place of `message:`]
+     Fix direction: read both in the setup cell. Their `fullscreen:` key has no effect with `parent=host`; the comment does not say so.
+   - **A8. A slider in scale testing gives whole numbers only: `scale_range: [0, 1]` has two values, and `[0, 0.5]` silently becomes 1 to 5.** [measured]
+     `configs/scale_testing.yml` calls the slider continuous.
+   - **A9. A matriculation number loses its leading zeros: `0012345` is saved as `12345.0`.** [measured]
+     Fix direction: `type: text` in `questionnaire_consent.yml`.
+
+   **Group B: a comment or a text is wrong.**
+
+   - **B1. `configs/drag_and_drop_mushra.yml` calls `block_name` optional; without it the scheduler raises `IndexError: list index out of range`.** [reproduced]
+     Fix direction: make it optional in `ExperimentScheduler`, as the comment says.
+   - **B2. Wrong comments in the configs.** [read only, except where noted]
+     `abx.yml`: `seed: 0` does not say that every participant gets the same order and that `null` gives a new one [measured]; "narrower content area" is lower, not narrower; the notebook no longer fills in the progress.
+     `staircase_n_afc.yml`: "first `big_steps` reversals" means `reversals_for_big_step`; `n_choices` "must match the trial below" is stale.
+     `scale_testing.yml`: the per-stimulus lists do not replace `questions:`, which must stay as the fallback [measured].
+     `design.yml`: `submit_hint_spacing: 16` has no effect below `task_spacing: 24` [measured in ABX]; `screen` and `window_size` cannot be overridden per test in a full experiment [measured].
+     `thanks.yml`: its counterpart is `welcome.yml`, not `participant_id.yml`.
+   - **B3. Stale texts in the notebooks and the README.** [read only]
+     Both MUSHRA notebooks say that Continue is enabled once everything was heard; every tile must also be dragged.
+     The scale testing notebooks do not name `bipolar_slider`. "intervall" and "threshhold" are misspelled.
+     The README says that the participant stays anonymous, but the consent file holds the full name beside the id; its session picture has no participant id window.
+
+   **Group C: plots.**
+
+   - **C1. The MUSHRA response time plots count two screens of one split section as one, because the results have no `trial_id`.** [measured: 2 screens, 1 kept; only for sections with more than 7 sounds]
 
    One fix per branch.
    Strike an entry through here when it closes, with the branch and the date.
