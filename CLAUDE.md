@@ -23,7 +23,7 @@ The rule that follows from this: **a new behaviour is a new config key with a sa
 Use the `whispy` conda environment (Python 3.13, built with `pip install -e .`). The base Anaconda Python cannot load PyQt6 on this machine.
 
 ```bash
-conda run -n whispy python -m pytest -q        # about 1100 tests, about 12 s, no display or sound device needed
+conda run -n whispy python -m pytest -q        # about 1200 tests, about 20 s, no display or sound device needed
 conda run -n whispy python -m pytest tests/test_staircase.py -q
 conda run -n whispy python -m pip install -e . # after changing dependencies in pyproject.toml
 ```
@@ -146,6 +146,8 @@ A mistake in a config must stop the notebook in its setup cell, never at a later
   An auto-repeat of a key the trial owns is consumed without acting, so a held key is one press; other keys (a slider's arrows) keep their auto-repeat.
 - **`self.screen` is the trial dict** in every test UI and shadows `QWidget.screen()`. Call `QWidget.screen(widget)` unbound, as `base.py` does.
 - **Gates before submit**: N-AFC every interval heard (tracked per button, since two buttons may share an id); ABX A, B and X played; ScaleTest stimulus played and every scale touched; MUSHRA every tile including the reference activated and every test tile dragged onto the scale at least once (or double-clicked to the neutral value; a click alone moves a staged tile onto the minimum, so position cannot tell a rating from a tile only listened to); Questionnaire every visible required question answered. A failed gate opens a non-blocking `InfoWindow` with `screen_of=self`, so it opens on the test window's monitor, centered on it (`tests/test_popup_screen.py` checks this with two simulated monitors).
+- **A screen has one popup at most**: every UI opens its hint or description with `_BaseUIWindow._show_popup()`. The same text again brings the open popup to the front, another text replaces it, and `_end_trial()` closes it.
+- **A closed window stays alive for a while** in `_recently_closed` (`ui/base.py`): freed by the garbage collector during the change of focus to the next window, it crashes the process.
 - **Every trial end goes through `_end_trial()`**: the base stops the playback (`_stop_stimuli_playback()` swallows errors so a failing handler cannot block the participant), and a test UI extends it to stop its timers and remove its key filter.
   `unblock()` and `closeEvent` call it.
   A trial in a shared host gets no close event of its own, so the host remembers it as `_shown_ui` until its `unblock()`, and closing the host ends it.

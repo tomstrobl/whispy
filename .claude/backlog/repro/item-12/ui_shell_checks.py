@@ -103,7 +103,7 @@ def popup_screen():
     nafc._selected = 0
     nafc._show_listen_hint()
     pump()
-    popup = nafc._listen_info_window
+    popup = nafc._popup
     print("gate popup is on           :", screen_name(popup),
           popup.geometry().getRect())
     print("popup inside the host      :",

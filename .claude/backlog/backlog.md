@@ -564,6 +564,10 @@ Numbers are never reused. Closed items are struck through; long ones move to `cl
    - **A2. Running the welcome cell of a full experiment twice leaves a fullscreen window that `host.close()` does not close.** [reproduced offscreen: 1 `ExperimentHost` still visible]
      The second run binds `host` to a new window, and nothing holds the first one.
      Fix direction: a new `ExperimentHost` closes the one that is still open.
+   - ~~**A3. Each refused Submit opens one more hint window, and the hints stay open over the next trial.**~~ **DONE** (branch `one-popup-per-screen`, 2026-12-23) [found by the owner in JupyterLab; reproduced: 5 clicks, 5 windows, all 5 open after the trial]
+     One popup per screen in all six UIs; it closes with the trial.
+   - ~~**A4. Python can crash (segmentation fault) when a window that was just closed is freed while the next one gets the focus.**~~ **DONE** (branch `one-popup-per-screen`, 2026-12-23) [seen once in the suite; repeatable with `gc.collect()` in the event filter]
+     The windows closed last are kept alive (`_recently_closed`).
 
    **Group B: small.**
 
@@ -574,3 +578,5 @@ Numbers are never reused. Closed items are struck through; long ones move to `cl
      Fix direction: `time.monotonic()` in the four test UIs and in `Staircase`.
    - **B3. ipykernel 7.2.0 with an active Qt loop can leave a cell waiting until the next message arrives.** [measured by the session of `interrupt-ends-test`, with `%gui qt6` alone and no whispy: 24 of 25 cells sent back to back did not end within 1 s]
      It could stop "Run All" between two cells. Not seen in VS Code yet.
+   - ~~**B4. A hint window has a dark stripe above and below its content on macOS in dark mode.**~~ **DONE** (branch `one-popup-per-screen`, 2026-12-23) [found by the owner; reproduced on macOS: edge color `#323232`]
+     The window has the background color of its content.
