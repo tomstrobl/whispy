@@ -40,6 +40,9 @@ class Staircase:
     :attr:`finished` / :meth:`next_screen` / :meth:`update` loop and present
     each trial with :class:`whispy.ui.NAFC`.
 
+    One staircase holds the answers of one run: build a new one for every
+    run. :meth:`run` refuses a staircase that already has trials.
+
     Parameters
     ----------
     levels : sequence
@@ -401,12 +404,30 @@ class Staircase:
         # next_screen() restarts it when the screen is shown
         self._start_time = time.time()
 
+    def _require_unused(self) -> None:
+        """Refuse to start a run on a staircase that already has trials."""
+        if not self._history:
+            return
+        raise RuntimeError(
+            f"This staircase already has {len(self._history)} trial(s) from "
+            f"an earlier run, so no new run was started: the answers of two "
+            f"runs would be mixed. To run the test again, build a new "
+            f"staircase: run the notebook cell with "
+            f"`whispy.Staircase.from_config(...)` again and then this cell, "
+            f"or, in a full experiment, restart the kernel and click "
+            f"Run All. The answers so far are still in "
+            f"`staircase.get_results()`; if they are not saved yet, save "
+            f"them first, because both ways discard them.")
+
     def run(
         self,
         run_trial: Callable[[Dict[str, Any]], bool],
         after_trial: Optional[Callable[[pandas.DataFrame], Any]] = None,
     ) -> pandas.DataFrame:
         """Run the staircase to completion using a trial callback.
+
+        A run needs a new staircase, so that the answers of two runs never
+        mix.
 
         Parameters
         ----------
@@ -425,7 +446,15 @@ class Staircase:
         -------
         pandas.DataFrame
             The trial history, as returned by :meth:`get_results`.
+
+        Raises
+        ------
+        RuntimeError
+            If the staircase already has trials, from a run that was stopped
+            or finished or from :meth:`update`. No trial is shown, and the
+            earlier trials stay in :meth:`get_results`.
         """
+        self._require_unused()
         while not self._finished:
             screen = self.next_screen()
             correct = run_trial(screen)

@@ -45,6 +45,58 @@ def test_after_trial_autosave_matches_final_history(staircase, tmp_path):
     assert len(on_disk) == len(results)
 
 
+# -------------------------------------------------------- a used staircase
+def stop_in_trial(number):
+    """A run_trial that answers correctly and raises in trial ``number``."""
+    trials = iter(range(1, number))
+
+    def run_trial(screen):
+        if next(trials, None) is None:
+            raise RuntimeError("stopped")
+        return True
+
+    return run_trial
+
+
+@pytest.mark.parametrize("finished", [False, True])
+def test_run_refuses_a_staircase_that_has_trials(staircase, finished):
+    if finished:
+        staircase.run(make_observer())
+    else:
+        with pytest.raises(RuntimeError, match="stopped"):
+            staircase.run(stop_in_trial(6))
+    before = staircase.get_results()
+    shown, saved = [], []
+
+    with pytest.raises(RuntimeError) as error:
+        staircase.run(lambda screen: bool(shown.append(screen)),
+                      after_trial=saved.append)
+
+    assert shown == [] and saved == []
+    pd.testing.assert_frame_equal(staircase.get_results(), before)
+    # the message says what happened and what to do
+    for words in (f"{len(before)} trial(s)", "Staircase.from_config",
+                  "restart the kernel", "staircase.get_results()"):
+        assert words in str(error.value)
+
+
+def test_run_refuses_a_staircase_that_a_manual_loop_started(staircase):
+    staircase.next_screen()
+    staircase.update(True)
+    with pytest.raises(RuntimeError, match="already has 1 trial"):
+        staircase.run(make_observer())
+    # the manual loop itself may go on
+    staircase.next_screen()
+    staircase.update(True)
+    assert len(staircase.get_results()) == 2
+
+
+def test_run_starts_after_a_stop_before_the_first_answer(staircase):
+    with pytest.raises(RuntimeError, match="stopped"):
+        staircase.run(stop_in_trial(1))
+    assert len(staircase.run(make_observer())) > 0  # there is nothing to mix
+
+
 # ------------------------------------------------------------ adaptive rule
 # The expected tracks below are worked out by hand from the rule (Levitt,
 # 1971), not copied from a run. One line is one trial:

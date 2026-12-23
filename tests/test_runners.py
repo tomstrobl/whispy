@@ -452,6 +452,32 @@ def test_staircase_error_closes_the_window_and_keeps_the_history(
     assert len(staircase.get_results()) == 2
 
 
+@pytest.mark.parametrize("with_parent", [True, False])
+@pytest.mark.parametrize("finished", [True, False])
+def test_a_used_staircase_is_refused_before_anything_is_shown(
+        staircase_setup, participant, opened_hosts, host, pump, tmp_path,
+        finished, with_parent):
+    path, handler = staircase_setup
+    staircase = whispy.Staircase.from_config(path, max_trials=3)
+    for _ in range(3 if finished else 2):    # the trials of an earlier run
+        staircase.next_screen()
+        staircase.update(True)
+    before = staircase.get_results()
+    # as in the full experiment: the file is reserved before the run
+    autosaver = ResultsAutosaver("staircase_n_afc", results_dir=tmp_path)
+
+    with pytest.raises(RuntimeError, match="Staircase.from_config"):
+        whispy.run_staircase(staircase, handler, path,
+                             parent=host if with_parent else None,
+                             after_trial=autosaver.save)
+    pump()
+    assert participant.windows == [] and opened_hosts == []
+    # like after any other error, a parent does not stay on the screen
+    assert host.isVisible() is not with_parent
+    pd.testing.assert_frame_equal(staircase.get_results(), before)
+    assert autosaver.path.read_text() == ""    # no row of the earlier run
+
+
 # ---------------------------------------------- a window that is closed
 @pytest.fixture
 def closing_participant(monkeypatch, pump):

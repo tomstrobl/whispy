@@ -405,7 +405,9 @@ def run_staircase(
     staircase : Staircase
         The staircase to run, as built by
         :meth:`whispy.Staircase.from_config`. It holds the results and the
-        threshold after the run.
+        threshold after the run. Build a new one for every run: a staircase
+        that already has trials raises a ``RuntimeError`` before any trial
+        is shown, and its trials stay in ``staircase.get_results()``.
     stimuli_handler : StimuliHandler
         Plays the stimuli, as built by
         :func:`whispy.interfaces.build_stimuli_handler`.
@@ -454,6 +456,7 @@ def run_staircase(
     own_host = parent is None
     host = parent
     try:
+        staircase._require_unused()    # before a window opens
         if own_host:
             host = _open_host(config, debug)
         results = staircase.run(

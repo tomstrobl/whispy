@@ -442,8 +442,10 @@ def test_from_config_reads_levels_and_rule():
         staircase.next_screen()
         staircase.update(True)
     assert staircase.current_index == 1      # 3 correct in a row: one step down
-    results = staircase.run(lambda screen: True)
-    assert len(results) == 5                 # max_trials
+    while not staircase.finished:
+        staircase.next_screen()
+        staircase.update(True)
+    assert len(staircase.get_results()) == 5     # max_trials
 
 
 @pytest.mark.parametrize("start_index, level", [

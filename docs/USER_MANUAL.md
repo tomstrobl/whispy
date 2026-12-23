@@ -485,7 +485,21 @@ save_results(sys.last_value.partial_results, 'abx')
 ```
 
 To run the test again, **restart the kernel and run the whole notebook**.
-Do not run only the test cell again: a staircase remembers its earlier trials, so a stopped run would continue with the old answers, and a finished run would show no trial at all.
+
+**`RuntimeError: This staircase already has ... trial(s)`.**
+The staircase test cell was run a second time.
+A staircase remembers its answers, so whispy refuses to start a new run with it: the answers of two runs would mix.
+In a building block, run the cell with `whispy.Staircase.from_config(...)` again, and then the test cell.
+In a full experiment, **restart the kernel and run the whole notebook**, because the shared window is closed after the error.
+Both ways discard the answers of the earlier run.
+A full experiment has already saved them in the results file of that run; in a building block, save them first in a new cell:
+
+```python
+from whispy.utils import save_results
+save_results(staircase.get_results(), 'staircase_n_afc')
+```
+
+In a full experiment, the refused run leaves an empty results file, which you can delete.
 
 **`ValueError` when the notebook loads the stimuli.**
 Read the message - it tells you exactly which rule from section 8 was broken
