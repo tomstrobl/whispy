@@ -23,7 +23,7 @@ The rule that follows from this: **a new behaviour is a new config key with a sa
 Use the `whispy` conda environment (Python 3.13, built with `pip install -e .`). The base Anaconda Python cannot load PyQt6 on this machine.
 
 ```bash
-conda run -n whispy python -m pytest -q        # about 1200 tests, about 20 s, no display or sound device needed
+conda run -n whispy python -m pytest -q        # about 1350 tests, about 20 s, no display or sound device needed
 conda run -n whispy python -m pytest tests/test_staircase.py -q
 conda run -n whispy python -m pip install -e . # after changing dependencies in pyproject.toml
 ```
@@ -70,7 +70,7 @@ docs/                       USER_MANUAL.md
 The run loop lives once, in `whispy/runners.py`: change it there, never in a notebook.
 All four functions share these rules (`_run_screens` owns them; `run_staircase` repeats them around `Staircase.run`):
 
-- `parent=host` uses that open window and leaves it open after the run; without `parent` the function opens an `ExperimentHost(design=<the config's ui: block>)` and closes it after the run.
+- `parent=host` uses that open window and leaves it open after the run; without `parent` the function opens an `ExperimentHost(design=<the config's ui: block>, replace_open=False)` and closes it after the run.
 - Any `BaseException` (also a kernel interrupt, a failing `after_trial`) closes the window, also a `parent`, and is raised again. The close itself cannot raise, and it ends the trial shown in the window.
 - After such an error the rows of the completed screens are in `error.partial_results` (for a staircase they stay in `staircase.get_results()`).
 - A window that is closed during a screen, or is not open when it is shown (a `parent` that was closed before), raises `whispy.WindowClosedError` in the same way: the default trial functions check `window.released`, which only `unblock()` (Submit or Continue) sets, so an unanswered screen never gives a row.
@@ -141,12 +141,14 @@ A mistake in a config must stop the notebook in its setup cell, never at a later
   `tests/test_interrupt.py` sends real signals in a subprocess.
 - **Closing is guarded** by `_allow_close`, false unless `debug=True`. `debug=True` also enables the close button and relaxes the gates below.
 - **Host sharing**: any UI given `parent=` swaps its central widget into `parent._host` instead of opening a window. `ExperimentHost` is an empty host opened once per full experiment; every screen gets `parent=host` and the thank-you cell closes it. The run functions in `whispy/runners.py` close the host in `except BaseException` so an error never leaves an unclosable fullscreen window. In a full experiment every cell that can fail on the config (setup, screen building, the staircase dry run) runs before the welcome cell opens the host, so it needs no guard.
+  A new `ExperimentHost` closes the one that is still open (the welcome cell run twice), after it is visible itself (`_replace_open_host()`, which holds a weak reference). The run functions open theirs with `replace_open=False`: they leave the notebook's host open and always close their own.
   Host sharing assumes the shared `window_size: fullscreen`: each UI lays out from its own config's size while the host keeps its own.
 - **Key handling is an application-level event filter owned by the current trial**, installed in `__init__` and removed in `_end_trial()`. A `keyPressEvent` override would deliver keys to the first instance that owns the host. Keys: N-AFC `1`-`9` and Enter; ABX `A`/`B`/`X` or `1`/`2`/`3`, arrows, Enter; ScaleTest Space or `P`, Enter; MUSHRA `R`.
   An auto-repeat of a key the trial owns is consumed without acting, so a held key is one press; other keys (a slider's arrows) keep their auto-repeat.
 - **`self.screen` is the trial dict** in every test UI and shadows `QWidget.screen()`. Call `QWidget.screen(widget)` unbound, as `base.py` does.
 - **Gates before submit**: N-AFC every interval heard (tracked per button, since two buttons may share an id); ABX A, B and X played; ScaleTest stimulus played and every scale touched; MUSHRA every tile including the reference activated and every test tile dragged onto the scale at least once (or double-clicked to the neutral value; a click alone moves a staged tile onto the minimum, so position cannot tell a rating from a tile only listened to); Questionnaire every visible required question answered. A failed gate opens a non-blocking `InfoWindow` with `screen_of=self`, so it opens on the test window's monitor, centered on it (`tests/test_popup_screen.py` checks this with two simulated monitors).
 - **A screen has one popup at most**: every UI opens its hint or description with `_BaseUIWindow._show_popup()`. The same text again brings the open popup to the front, another text replaces it, and `_end_trial()` closes it.
+  Enter closes it: `InfoWindow.eventFilter`, which `_show_popup()` installs in front of the trial's filter. An Enter that goes to the test window counts too where the class sets `_enter_submits = True` (N-AFC, ABX, ScaleTest); elsewhere it can belong to a text field. A new UI whose key filter submits on Enter sets it too.
 - **A closed window stays alive for a while** in `_recently_closed` (`ui/base.py`): freed by the garbage collector during the change of focus to the next window, it crashes the process.
 - **Every trial end goes through `_end_trial()`**: the base stops the playback (`_stop_stimuli_playback()` swallows errors so a failing handler cannot block the participant), and a test UI extends it to stop its timers and remove its key filter.
   `unblock()` and `closeEvent` call it.
@@ -179,8 +181,11 @@ A mistake in a config must stop the notebook in its setup cell, never at a later
 - `ResultsAutosaver(name, participant_id=...)` reserves that path at construction; `save(results)` rewrites it atomically after each trial. In the full experiments it is the results file. `Staircase.run(run_trial, after_trial=autosaver.save)` hooks it into the staircase.
 - `results_dir` is relative to the working directory. Notebooks run from `examples/`, so files land in `examples/results/`.
 - The participant id is an in-memory value from the `ParticipantID` window (`configs/participant_id.yml`), which a full experiment shows after the welcome screen and before the consent questionnaire. It appears only in file names: no state file, no results column.
+  Its letters stay in the file name in every language (`_sanitize`, composed as NFC, so both ways to type an `Ö` give one name); any other character becomes `_`.
   The window refuses an empty field and an answer that does not match its field's `pattern`; `check_experiment(participant_id=...)` checks the patterns in the setup cell, and at run time a broken pattern accepts every answer.
   The consent questionnaire does not ask for the id. `participant_id_from_consent()` stays for a questionnaire of the user's own that asks `pid_1`..`pid_4`.
+- A results CSV is read only by `_load` in `whispy/utils/summaries.py`: the columns with stimulus or question ids come back as text exactly as written (only an empty cell is missing), and `level`, `block_name`, `section_name` and `attribute` stay numbers unless that would lose something (`01`, `NA`). A new id column goes into `_ID_COLUMNS`.
+- Ids are ordered only by `_sorted_ids` (numeric if every id is a number, else by text), and labels made of two ids by `_pair_labels` in `plotting.py`.
 - `Plotting().plot_*()` takes a DataFrame or a CSV path, saves a PNG to `<results_dir>/plots/` unless `save=False` (never overwriting: `_2`, `_3` as for CSVs), and only draws when given `ax=`. ABX accuracy uses Wilson intervals. There are no plots for scale testing.
 - `whispy.abx_summary(results)` and `whispy.scale_test_summary(results)` return the table a notebook shows after the run; they take a DataFrame or a CSV path too.
   `abx_summary` has one row per pair plus `overall`, with `n`, `n_correct`, `percent_correct` and the Wilson interval `ci_low`/`ci_high` in percent; `scale_test_summary` is the mean answer per stimulus and question.

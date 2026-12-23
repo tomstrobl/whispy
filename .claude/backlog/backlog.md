@@ -86,7 +86,8 @@ Numbers are never reused. Closed items are struck through; long ones move to `cl
      ScaleTest: 1 press and 14 repeats of Space give 15 `play()` calls.
      Fix direction: ignore auto-repeat events in the four filters and still consume them; a real second press must still count.
      Repro: `ui_trials_checks.py autorepeat`.
-   - **A5. Enter on the "listen first" popup does not dismiss it but opens one more, and the popups stay open after the experiment window closes.** [reproduced; re-run for N-AFC; read only for ABX and ScaleTest]
+   - ~~**A5. Enter on the "listen first" popup does not dismiss it but opens one more, and the popups stay open after the experiment window closes.**~~ **DONE** (branch `window-fixes`, 2026-12-23) [reproduced; re-run for N-AFC; read only for ABX and ScaleTest]
+     Enter closes the open hint, the next Enter submits.
      Partly done (branch `one-popup-per-screen`): one hint at a time, closed with the trial and the window. Left: Enter must close the open hint.
      Where: `whispy/ui/n_afc.py:566-568` (`_show_listen_hint` builds a new `InfoWindow` on every refused submit), `:612` (the application-level filter takes Enter also when the popup has the focus), `whispy/ui/info_window.py:190` (`_orphaned_windows.append(self)`); the same shape at `abx.py:572` and `scale_testing.py:896`.
      One Enter on the test with the gate closed: 1 popup; 4 more Enter on the popup: 2, 3, 4, 5 popups, all at x 699, y 464, so they look like one popup that needs 5 clicks.
@@ -230,7 +231,8 @@ Numbers are never reused. Closed items are struck through; long ones move to `cl
      Repro: `io_checks.py`, section F.
    - ~~**A25. The MUSHRA RT plots count one screen's reaction time one time per test stimulus.**~~ **DONE** (branch `night/mushra-rt-plots-per-screen`, 2026-12-14)
      `plot_mushra_rt_over_trials` and `plot_mushra_rt_boxplot` keep one row per (`block`, `section`, `trial_id`); the repro now gives 3 points 10, 15, 25 and a median of 25.0, checked by two tests in `tests/test_plotting.py`.
-   - **A26. A results CSV does not give back the stimulus ids: text ids that look like numbers change, different ids merge in the plots, and numeric ids sort as text.** [reproduced; re-run]
+   - ~~**A26. A results CSV does not give back the stimulus ids: text ids that look like numbers change, different ids merge in the plots, and numeric ids sort as text.**~~ **DONE** (branch `results-ids`, 2026-12-23) [reproduced; re-run]
+     `_load` reads the ids as text and `_sorted_ids` orders them; the format of the files did not change.
      Where: `whispy/utils/plotting.py:37` and `whispy/utils/summaries.py:50` (`pd.read_csv` with no `dtype`), `summaries.py:139` (`astype(str)` before the sort).
      Two hunters met it (`results` pass 2, `io`).
      In memory `test` is `['01', '02', '1.0', '1e3']`; after `save_results` and `read_results` it is `[1.0, 2.0, 1.0, 1000.0]`, and `plot_mushra_mean_ratings` shows 3 stimuli in place of 4, with `01` and `1.0` as one point.
@@ -463,9 +465,11 @@ Numbers are never reused. Closed items are struck through; long ones move to `cl
    - ~~**A7. In `configs/scale_testing.yml` (lines 50-68 at `6b46e3c`) the comment describes per-stimulus questions as a mapping under `questions:` with a `_default` key, but the code reads a separate `per_stimulus_questions:` mapping with no `_default`.**~~ **DONE** (branch `check-before-first-screen`, 2026-12-23) [measured 2026-12-23: every screen shows the one fallback question] (4)
      The comment describes `per_stimulus_questions:` with `questions:` as the fallback, and a mapping under `questions:` is refused with the name of the right key.
      A researcher who follows the comment gets the fallback "Rate the stimulus" scale with no message.
-   - **A8. `values: [-1, -.5, 0, .5, 1]` in `configs/drag_and_drop_mushra.yml` (line 103 at `6b46e3c`) is read by PyYAML with the string `'-.5'`.** [measured] (26)
+   - ~~**A8. `values: [-1, -.5, 0, .5, 1]` in `configs/drag_and_drop_mushra.yml` (line 103 at `6b46e3c`) is read by PyYAML with the string `'-.5'`.**~~ **DONE** (branch `notebook-texts`, 2026-12-23) [measured] (26)
+     All scale values of the file have a leading zero, and a test checks that they are numbers.
      The UI converts them with `float()`, so the ratings are correct, but code that reads the config values directly gets text. Fix: write `-0.5` and `0.5`.
-   - **A9. `DragAndDropMUSHRA` does not set `self._rt` in `__init__`, so `get_results()` before Continue raises `AttributeError`.** [measured] (25, and check 36: closing a MUSHRA window prints it)
+   - ~~**A9. `DragAndDropMUSHRA` does not set `self._rt` in `__init__`, so `get_results()` before Continue raises `AttributeError`.**~~ **DONE** (branch `window-fixes`, 2026-12-23) [measured] (25, and check 36: closing a MUSHRA window prints it)
+     `rt` is empty before Continue.
      `ABX` and `ScaleTest` set it to `None`.
    - ~~**A10. `error.partial_results` is missing, not empty, when no screen was completed.**~~ **DECLINED** by the owner, 2026-12-23 [measured] (check 35)
      Nothing can be saved in this case, and the manual says so.
@@ -484,7 +488,8 @@ Numbers are never reused. Closed items are struck through; long ones move to `cl
 
    **Group B: a developer or a test meets it.**
 
-   - **B1. `tests/test_screen_selection.py` fails when the machine is busy: its 20 s watchdog (`QTimer.singleShot(20000, lambda: os._exit(3))`) ended the subprocess once while Qt font loading took 24 s.** [measured, once, during the merge] (merge)
+   - ~~**B1. `tests/test_screen_selection.py` fails when the machine is busy: its 20 s watchdog (`QTimer.singleShot(20000, lambda: os._exit(3))`) ended the subprocess once while Qt font loading took 24 s.**~~ **DONE** (branch `test-time-limit`, 2026-12-23) [measured, once, during the merge] (merge)
+     120 s in all three test files that have such a watchdog.
      A second run of the same commit passed in 30.9 s. Fix direction: a longer watchdog, or one that starts after the fonts are loaded.
    - ~~**B2. `whispy/utils/plotting.py:165-169` (at `6b46e3c`) reads a config with a bare `yaml.safe_load`, not with `read_config`, so a duplicate key there is not found.**~~ **DECLINED** by the owner, 2026-12-23 [read only] (11)
      The setup cell reads the same config with `read_config` and refuses a duplicate key.
@@ -531,7 +536,8 @@ Numbers are never reused. Closed items are struck through; long ones move to `cl
    - ~~**A5. A MUSHRA section whose `attribute:` is not under `attributes:` passes the pre-flight check and `mushra_screens`, and stops with a bare `KeyError` at that screen, after welcome and consent.**~~ **DONE** (branch `check-before-first-screen`, 2026-12-23) [reproduced]
      `mushra_screens` refuses it with the section and the closest name; `whispy.check_experiment` in the setup cell reports it with all other mistakes of all configs (every key, value and missing setting).
      Fix direction: check it in `mushra_screens`, with an error that names the section and the known attributes.
-   - **A6. The participant id window accepts letters such as Ö, but `_sanitize` in `whispy/utils/results.py` drops them: `ÖPo1` and `ÜPo1` both save as `abx_Po1_...`.** [reproduced; no file is overwritten]
+   - ~~**A6. The participant id window accepts letters such as Ö, but `_sanitize` in `whispy/utils/results.py` drops them: `ÖPo1` and `ÜPo1` both save as `abx_Po1_...`.**~~ **DONE** (branch `results-ids`, 2026-12-23) [reproduced; no file is overwritten]
+     The letters stay in the file name.
      Fix direction: keep Unicode letters in the file name, or write them as ASCII (Oe, Ue).
    - ~~**A7. `welcome.yml` and `thanks.yml` are read only after the window is open, so a mistake in them leaves an empty fullscreen window.**~~ **DONE** (branch `check-before-first-screen`, 2026-12-23) [measured with `mesage:` in place of `message:`]
      The setup cell checks both with `check_experiment(info_screens=...)`; the comments at `fullscreen:` say that only the building block reads it.
@@ -539,7 +545,8 @@ Numbers are never reused. Closed items are struck through; long ones move to `cl
    - ~~**A8. A slider in scale testing gives whole numbers only: `scale_range: [0, 1]` has two values, and `[0, 0.5]` silently becomes 1 to 5.**~~ **DONE** (branch `check-before-first-screen`, 2026-12-23) [measured]
      A `scale_range` that is not two whole numbers, and a slider with two positions, are refused; the comment says that a slider moves in whole numbers.
      `configs/scale_testing.yml` calls the slider continuous.
-   - **A9. A matriculation number loses its leading zeros: `0012345` is saved as `12345.0`.** [measured]
+   - ~~**A9. A matriculation number loses its leading zeros: `0012345` is saved as `12345.0`.**~~ **DONE** (branch `results-ids`, 2026-12-23) [measured]
+     The field has `type: text`.
      Fix direction: `type: text` in `questionnaire_consent.yml`.
 
    **Group B: a comment or a text is wrong.**
@@ -554,7 +561,8 @@ Numbers are never reused. Closed items are struck through; long ones move to `cl
      `scale_testing.yml`: the per-stimulus lists do not replace `questions:`, which must stay as the fallback [measured].
      `design.yml`: `submit_hint_spacing: 16` has no effect below `task_spacing: 24` [measured in ABX]; `screen` and `window_size` cannot be overridden per test in a full experiment [measured].
      `thanks.yml`: its counterpart is `welcome.yml`, not `participant_id.yml`.
-   - **B3. Stale texts in the notebooks and the README.** [read only]
+   - ~~**B3. Stale texts in the notebooks and the README.**~~ **DONE** (branch `notebook-texts`, 2026-12-23) [read only]
+     Done in the scope set by the owner; the README stays as it is.
      Scope set by the owner, 2026-12-23: correct the MUSHRA text and the spelling, name `bipolar_slider` in the scale testing notebooks. The README and its picture stay as they are (the consent form is a template).
      Both MUSHRA notebooks say that Continue is enabled once everything was heard; every tile must also be dragged.
      The scale testing notebooks do not name `bipolar_slider`. "intervall" and "threshhold" are misspelled.
@@ -578,7 +586,8 @@ Numbers are never reused. Closed items are struck through; long ones move to `cl
      The setup cell checks the output device and a failed play is printed below the cell, so a sound fails only if something breaks during a session. A new column in every results file is not worth that.
      The warning below the cell names a sound at the 1st, 10th, 100th, ... failure, so not every affected screen.
      Fix direction: a column such as `played` in the results of all four tests. This changes the format of the results files, so the owner decides.
-   - **A2. Running the welcome cell of a full experiment twice leaves a fullscreen window that `host.close()` does not close.** [reproduced offscreen: 1 `ExperimentHost` still visible]
+   - ~~**A2. Running the welcome cell of a full experiment twice leaves a fullscreen window that `host.close()` does not close.**~~ **DONE** (branch `window-fixes`, 2026-12-23) [reproduced offscreen: 1 `ExperimentHost` still visible]
+     A new `ExperimentHost` closes the one that is still open.
      The second run binds `host` to a new window, and nothing holds the first one.
      Fix direction: a new `ExperimentHost` closes the one that is still open.
    - ~~**A3. Each refused Submit opens one more hint window, and the hints stay open over the next trial.**~~ **DONE** (branch `one-popup-per-screen`, 2026-12-23) [found by the owner in JupyterLab; reproduced: 5 clicks, 5 windows, all 5 open after the trial]
@@ -600,3 +609,14 @@ Numbers are never reused. Closed items are struck through; long ones move to `cl
      It could stop "Run All" between two cells. Not seen in VS Code yet.
    - ~~**B4. A hint window has a dark stripe above and below its content on macOS in dark mode.**~~ **DONE** (branch `one-popup-per-screen`, 2026-12-23) [found by the owner; reproduced on macOS: edge color `#323232`]
      The window has the background color of its content.
+
+16. **Two small defects noticed while the entries of items 12 to 15 were fixed, 2026-12-23** (base `968aff6`).
+   Source: the sessions of `results-ids` and `window-fixes`.
+   Done when: each entry is fixed or declined.
+
+   - **A1. Staircase levels written as plain numbers in quotes (`"1"`, `"2"`, `"10"`) give a named axis from memory and a numeric axis from the CSV, and the threshold line is then in the wrong place in the plot of the CSV.** [measured by the session of `results-ids`]
+     The CSV cannot show the difference between `"1"` and `1`; levels without quotes are correct.
+     Fix direction: decide the axis from `level_index` and `level` together, or refuse such levels in `check_experiment`.
+   - **A2. `DragAndDropMUSHRA.get_results()` gives a tile that was never placed the minimum of the scale as its `rating`, before Continue and with `debug=True`; ScaleTest gives `None` there.** [measured by the session of `window-fixes`]
+     In a normal run the gate prevents it.
+     Fix direction: `None` for a tile that is not in `_placed_once`.

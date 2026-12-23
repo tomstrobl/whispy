@@ -192,6 +192,8 @@ def popup_enter():
     press_enter(host)
     print("popups after Enter on the test    :", len(visible_popups()))
     for i in range(4):
+        if not visible_popups():
+            break
         press_enter(visible_popups()[-1].continue_button)
         print(f"popups after Enter on the popup #{i + 1}:", len(visible_popups()))
     for popup in visible_popups():
