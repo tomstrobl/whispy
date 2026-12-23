@@ -120,8 +120,8 @@ class SoundDevice(StimuliHandler):
             If the stimulus is not defined.
         """
         sd.stop()
-        entry = self.stimuli[_find_stimulus_id(stimulus, self.stimuli)]
-        sd.play(entry['signal'].time.T,
+        sound = self.stimuli[_find_stimulus_id(stimulus, self.stimuli)]
+        sd.play(sound['signal'].time.T,
                 samplerate=self.sampling_rate, loop=self.loop)
 
     def stop(self, stimulus: str | None = None) -> None:

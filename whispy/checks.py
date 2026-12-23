@@ -52,9 +52,10 @@ def check_experiment(
     """Check everything an experiment reads, before its first window opens.
 
     Call it in the setup cell of a notebook with every config the session
-    uses. It opens no window, plays nothing and needs neither a display nor a
-    sound device. It prints the report of
-    :func:`whispy.utils.check_stimuli` and then checks:
+    uses. It opens no window, plays nothing and needs no display; with
+    ``output: sounddevice`` it needs the output device that will play the
+    stimuli. It prints the report of :func:`whispy.utils.check_stimuli` and
+    then checks:
 
     - the config of the test and ``configs/design.yml``: every key is one
       that whispy reads (a misspelled key would be ignored), every value is

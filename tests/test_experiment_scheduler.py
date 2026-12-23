@@ -233,7 +233,7 @@ def test_a_text_in_place_of_the_list_of_ids_is_refused():
     # not shuffled into its letters
     experiment = one_section([])
     experiment[0]["block"][1]["section"]["test"] = "anchor"
-    with pytest.raises(ValueError, match="'S' must be a list.*'anchor'"):
+    with pytest.raises(ValueError, match="'S'.*must be a list.*'anchor'"):
         whispy.ExperimentScheduler(experiment=experiment, random_seed=1)
 
 

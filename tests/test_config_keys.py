@@ -44,13 +44,14 @@ READS = {
         "cfg": [TOP, checks.OSC_KEYS],
         "entry": [checks.OSC_ENTRY_KEYS],
         "self.stimuli": [TOP],
-        "self.stimuli[stimulus]": NOT_CONFIG,  # the loaded sound
+        "sound": NOT_CONFIG,  # a loaded one
     },
     "runners.py": {
         "config": [TOP],
         "ui": [DESIGN, checks.MUSHRA_UI_KEYS],
         "screen": NOT_CONFIG,
         "window.get_results()": NOT_CONFIG,
+        "row": NOT_CONFIG,  # of the results
     },
     "screens.py": {
         "cfg": [TOP],
@@ -83,6 +84,7 @@ READS = {
         "load_design()": [DESIGN],
         "os.environ": NOT_CONFIG,
         "progress": NOT_CONFIG,
+        "trial": NOT_CONFIG,  # a screen dict
     },
     "ui/drag_and_drop_mushra.py": {
         "combined": [TOP],
@@ -145,6 +147,7 @@ READS = {
         "block": [{"block": None}],
         "item": [checks.BLOCK_ITEM_KEYS],
         "section": [checks.SECTION_KEYS],
+        "device": NOT_CONFIG,  # what sounddevice says about the output
     },
 }
 # these read result tables, not configs; config_checks.py holds the tables
